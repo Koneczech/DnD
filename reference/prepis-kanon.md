@@ -36,7 +36,7 @@ Relace Přepis nepíše kód do `hub/` a relace Hub nepíše do nástroje. Potř
 | 1 | Přepis a scénář | nástroj | `scenar.json` | Zpracováno |
 | 2 | Kontrola proti kánonu, jen nezkontrolované bloky | Claude | `opravy-sNN.json`, nálezy rozporů | Ke kontrole |
 | 3 | Poslech a opravy scénáře | DM v nástroji | opravený scénář, pravidla slovníku | Kontrola |
-| 4 | Schválení scénáře | DM | zmrazená verze | Schváleno |
+| 4 | Schválení scénáře, nebo uvolnění pro kánon (zkontrolované jen citované repliky) | DM | zmrazená verze (`schvaleno` / `pro-kanon`) | Schváleno / Uvolněno pro kánon |
 | 5 | Podklad a návrh změn | nástroj (podklad), relace Hub (návrh) | `podklad.md`, `hub/.stav/navrhy/sNN.yaml` (`stav: finalni`) | V kánonu (rozepsáno) |
 | 6 | Návrh po sezení v Hubu: operace a rozpory | DM | rozhodnutí R | V kánonu (rozepsáno) |
 | 7 | Zapsat schválené, Kontrola dat, uložit | Hub (uloží `kampan/` na GitHub sám) | commit, `sNN.zapsano.json` | Ověřeno |
@@ -45,7 +45,7 @@ Relace Přepis nepíše kód do `hub/` a relace Hub nepíše do nástroje. Potř
 
 Přepis se nikam nevkládá ani nekopíruje. Zůstává v nástroji a do kánonu jde jen návrh změn.
 
-1. **Nástroj:** poslech a opravy scénáře, pak **Schválit scénář**. Nástroj vytvoří podklad do `C:\Users\Matej\Documents\DnD\OBS\prepis\prepis-tool\vystup\_kanon\sNN\` (`podklad.md`, `schema-navrhu.md`, `scenar-s-casy.txt`).
+1. **Nástroj:** poslech a opravy scénáře, pak **Schválit scénář**. Celý scénář kontrolovat není nutné, viz cílená kontrola níže. Nástroj vytvoří podklad do `C:\Users\Matej\Documents\DnD\OBS\prepis\prepis-tool\vystup\_kanon\sNN\` (`podklad.md`, `schema-navrhu.md`, `scenar-s-casy.txt`).
 2. **Relace Hub:** napíše návrh podle pokynu níže. Musí vidět složku nástroje i repo na PC: Claude Code spuštěný na PC, nebo relace propojená s počítačem s připojenou složkou `C:\Users\Matej\Documents\DnD`.
 3. **Nástroj:** kontrola důkazů nad návrhem (`sNN.dukazy.json`).
 4. **Hub:** Kánon → **Návrh po sezení** → projít operace, rozhodnout rozpory → **Zapsat schválené**.
@@ -60,7 +60,9 @@ Zohledni předávky v ROZCESTNIK.md. Pak pusť kontrolu důkazů v nástroji a �
 až můžu otevřít Návrh po sezení.
 ```
 
-**Brána mezi kroky 4 a 5:** finální návrh vzniká jen ze schváleného scénáře. Návrh z neschváleného scénáře má `stav: predbezny` a Hub ho zobrazí, ale nedovolí ho zapsat.
+**Brána mezi kroky 4 a 5:** finální návrh vzniká jen ze schváleného scénáře, nebo ze scénáře uvolněného pro kánon. Návrh z neschváleného scénáře má `stav: predbezny` a Hub ho zobrazí, ale nedovolí ho zapsat.
+
+**Cílená kontrola (od 25. 11. 2026, se souhlasem DM):** DM nemusí kontrolovat celý scénář. Postup: podklad z neschváleného scénáře → Claude napíše předběžný návrh → nástroj při kontrole důkazů spočítá repliky, které návrh cituje (podle `blok` nebo `cas`), a DM zkontroluje jen ty → **Uvolnit pro kánon**. Nástroj to dovolí, jen když jsou všechny citované repliky zkontrolované. Zmrazí scénář jako snímek `pro-kanon` (sezení zůstane neschválené), v `sNN.yaml` přepne `stav` na `finalni` a zapíše `scenar_verze` (jen tyhle dva řádky hlavičky, zbytek souboru nemění) a znovu zapíše `sNN.dukazy.json`. Hub se nemění: řídí se dál jen `stav: finalni`.
 
 ## 4. Společné soubory
 
@@ -68,7 +70,7 @@ Všechny leží mimo Git v `hub/.stav/navrhy/`, kromě `opravy-sNN.json`, které
 
 | Soubor | Píše | Čte | Tvar |
 | --- | --- | --- | --- |
-| `sNN.yaml` | Claude | nástroj (kontrola), Hub | schéma 2, § 5 |
+| `sNN.yaml` | Claude; nástroj při uvolnění pro kánon jen `stav` a `scenar_verze` v hlavičce | nástroj (kontrola), Hub | schéma 2, § 5 |
 | `sNN.dukazy.json` | nástroj | Hub | `{ sezeni, cas, operace: { <id>: { ok, problemy: [ { text, zavaznost: chyba / upozorneni } ] } } }`; Hub přijme i problémy jako prosté texty (dnešní tvar, berou se jako upozornění) |
 | `sNN.rozhodnuti.json` | Hub | Hub | rozpracované schválení (co DM schválil, upravil, zamítl) |
 | `sNN.zapsano.json` | Hub | nástroj (podle `mtime` pozná „v kánonu“) | `{ sezeni, cas, navrh_hash, zapsane: [id], zamitnute: [id], upravene: [id], rozpory: [R…], commit }`; `zapsane` je souhrn všech zápisů, `commit` je `null`, když se uložení na GitHub nepovedlo |

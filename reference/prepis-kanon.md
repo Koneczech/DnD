@@ -53,7 +53,8 @@ Přepis se nikam nevkládá ani nekopíruje. Zůstává v nástroji a do kánonu
 Pokyn pro relaci Hub (krok 2):
 
 ```
-Napiš finální návrh sezení N podle reference/prepis-kanon.md (schéma 2, stav: finalni).
+Napiš návrh sezení N podle reference/prepis-kanon.md (schéma 2, stav podle schema-navrhu.md: z neschváleného
+scénáře predbezny, nástroj ho po kontrole citovaných replik přepne na finalni). U každého důkazu uveď čas i id bloku.
 Podklad: C:\Users\Matej\Documents\DnD\OBS\prepis\prepis-tool\vystup\_kanon\sNN\
 Výstup: C:\Users\Matej\Documents\DnD\repo\hub\.stav\navrhy\sNN.yaml (mimo Git).
 Zohledni předávky v ROZCESTNIK.md. Pak pusť kontrolu důkazů v nástroji a řekni mi,

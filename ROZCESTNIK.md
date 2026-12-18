@@ -40,7 +40,7 @@ Příprava → hra u stolu → přepis a scénář → návrh a schválení → 
 
 | Větev | Co v ní je | Další krok |
 | --- | --- | --- |
-| `jeskyne-1` | Jeskyně, první verze: kreslení, voda, pavučiny, mřížka, mlha (štětec, z bodu), hráčská obrazovka, ukládání (⚠ body 159–162) | DM: vyzkoušet `Apps/Jeskyne/jeskyne.html` doma, sloučit PR |
+| `jeskyne-1` | Jeskyně, první verze: kreslení, voda, pavučiny, mřížka, mlha (štětec, z bodu), hráčská obrazovka, ukládání (⚠ body 159–162) | DM: vyzkoušet `Apps/Jeskyne/jeskyne.html` doma, sloučit PR #118 |
 | `oddily-typu` | Prázdné doporučené oddíly typu doplněné do 76 karet (Co ví družina, Jak ho hrát, Příběh, Co tu najdou, DM…); text karet beze změny. Stojí na `balgur` | DM: sloučit PR #116, pak tento |
 
 ## Předávky (fronta)
@@ -103,4 +103,4 @@ Jeden řádek na relaci: datum, relace, co se udělalo, kde to je.
 - 25. 11. 2026 · Přepis (Claude Code) · ochrana lokálního serveru (cizí stránky a adresy), pojistka pracovních dat (atomický zápis, záloha před novým přepisem), opravy u dvou mikrofonů, zvýraznění nejistých replik podle jistoty Whisperu, batch podle volné grafické paměti; změřeno a zamítnuto: ztlumení přeslechu, modely large-v3-turbo a BuzzASR/czech; slovenštinu teď přepisuje model kinit (vyhrál poslech naslepo 4 : 2) · `Koneczech/DnD-prepis` 666121c
 - 25. 11. 2026 · Přepis (Claude Code) · cílená kontrola pro kánon (repliky citované návrhem: modrý proužek, tlačítko Další citovaná; u sezení 3 125 z 1494 replik), jistota dopočítaná do sezení 4 a doplňovaná do starších scénářů, měřené hodnoty mimo config.json, smazáno 21,8 GB zdvojených nahrávek (data sezení 1 ukazují do Videí) · `Koneczech/DnD-prepis` d2a5119
 - 25. 11. 2026 · Přepis (Claude Code) · uvolnění pro kánon bez schválení celého scénáře: po kontrole citovaných replik nástroj zmrazí verzi `pro-kanon` a přepne návrh na finální; brána v reference/prepis-kanon.md upravena se souhlasem DM · `Koneczech/DnD-prepis` cae55a5
-- 18. 12. 2026 · Hub (Claude) · Jeskyně: samostatná aplikace na kreslení jeskyní a mlhu války (jeden HTML soubor bez Node), jádro připravené pro Hub, ⚠ body 159–162, návod `reference/jeskyne.md` · větev `jeskyne-1`
+- 18. 12. 2026 · Hub (Claude) · Jeskyně: samostatná aplikace na kreslení jeskyní a mlhu války (jeden HTML soubor bez Node), jádro připravené pro Hub, ⚠ body 159–162, návod `reference/jeskyne.md` · větev `jeskyne-1`, PR #118

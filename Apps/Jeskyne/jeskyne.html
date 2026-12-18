@@ -1,0 +1,2152 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeskyně</title>
+<!-- Jeskyně: kreslení jeskyní a mlha války pro D&D. Sestaveno z hub/jeskyne/ (npm run jeskyne), neupravuj ručně. -->
+<style>
+/* Jeskyně — barvy a rozměry podle panelu DM Hubu (hub/panel/styly.css). */
+:root {
+  --povrch-0: #161b26;
+  --povrch-1: #1f2634;
+  --povrch-2: #283146;
+  --linka: #34405a;
+  --text: #ece4d3;
+  --text-tlumeny: #9aa3b5;
+  --akcent: #c6a15b;
+  --akcent-tlumeny: #8a7244;
+  --ok: #7dbe93;
+  --chyba: #d46a5e;
+  --zaobleni: 8px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--povrch-0); color: var(--text);
+  font: 14px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+
+/* ---------- Admin: rozložení ---------- */
+.admin { display: grid; height: 100vh; grid-template: "lista lista lista" auto "nastroje plocha panel" 1fr / 92px 1fr 272px; }
+.lista { grid-area: lista; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--povrch-1); border-bottom: 1px solid var(--linka); }
+.mezera { flex: 1; }
+.tlumene { color: var(--text-tlumeny); font-size: 13px; }
+
+.tl { background: var(--povrch-2); border: 1px solid var(--linka); border-radius: var(--zaobleni); padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+.tl:hover:not(:disabled) { border-color: var(--akcent-tlumeny); }
+.tl:disabled { opacity: 0.4; cursor: default; }
+.tl.plne { background: var(--akcent); border-color: var(--akcent); color: #1a1408; font-weight: 600; }
+.tl.ikonove { width: 34px; padding: 6px 0; font-size: 16px; }
+.tl.nebezpecne, button.nebezpecne { color: var(--chyba); }
+.odkaz { background: none; border: 0; padding: 0; cursor: pointer; color: var(--text-tlumeny); }
+.odkaz:hover { color: var(--text); }
+
+.nazev { background: transparent; border: 1px solid transparent; border-radius: var(--zaobleni); padding: 5px 8px; font-size: 17px; min-width: 220px; }
+.nazev:hover, .nazev:focus { border-color: var(--linka); background: var(--povrch-0); outline: none; }
+
+.prepinac { display: inline-flex; background: var(--povrch-0); border: 1px solid var(--linka); border-radius: 999px; padding: 3px; margin-left: 8px; }
+.prepinac button { border: 0; background: none; padding: 5px 16px; border-radius: 999px; cursor: pointer; color: var(--text-tlumeny); }
+.prepinac button.aktivni { background: var(--akcent); color: #1a1408; font-weight: 600; }
+
+.hraci .tecka { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #5a6070; margin-right: 8px; vertical-align: 1px; }
+.hraci.pripojeno .tecka { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+
+/* Nástroje vlevo */
+.nastroje { grid-area: nastroje; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px; background: var(--povrch-1); border-right: 1px solid var(--linka); }
+.nastroj { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 4px 7px; border: 1px solid transparent; border-radius: var(--zaobleni); background: none; cursor: pointer; color: var(--text-tlumeny); font-size: 12px; }
+.nastroj .ikona { font-size: 22px; line-height: 1; color: var(--text); }
+.nastroj kbd { position: absolute; top: 3px; right: 5px; font: 10px/1 Consolas, monospace; color: var(--text-tlumeny); opacity: 0.7; }
+.nastroj:hover { background: var(--povrch-2); }
+.nastroj.aktivni { background: var(--povrch-2); border-color: var(--akcent); color: var(--text); }
+.nastroj.aktivni .ikona { color: var(--akcent); }
+.admin[data-rezim="hra"] .nastroje { box-shadow: inset 3px 0 0 var(--ok); }
+
+/* Plátno */
+.plocha { grid-area: plocha; position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#platno { flex: 1; width: 100%; min-height: 0; display: block; cursor: none; touch-action: none; }
+#platno[data-nastroj="posun"], #platno.muzu-posouvat { cursor: grab; }
+#platno.posouvam { cursor: grabbing; }
+.stavovy { display: flex; gap: 16px; align-items: center; padding: 5px 12px; background: var(--povrch-1); border-top: 1px solid var(--linka); color: var(--text-tlumeny); font-size: 12.5px; }
+.stavovy b { color: var(--text); font-weight: 500; }
+
+/* Panel vpravo */
+.panel { grid-area: panel; overflow-y: auto; padding: 6px 14px 14px; background: var(--povrch-1); border-left: 1px solid var(--linka); }
+.panel section { padding: 12px 0; border-bottom: 1px solid var(--linka); }
+.panel section:last-child { border-bottom: 0; }
+.admin[data-rezim="editor"] .panel section[data-rezim="hra"],
+.admin[data-rezim="hra"] .panel section[data-rezim="editor"] { display: none; }
+.panel h2 { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--akcent); }
+.panel p { margin: 4px 0 8px; }
+.radek { display: flex; justify-content: space-between; margin: 8px 0 2px; }
+.radek output { color: var(--text-tlumeny); }
+input[type="range"] { width: 100%; accent-color: var(--akcent); }
+select { width: 100%; background: var(--povrch-0); border: 1px solid var(--linka); border-radius: var(--zaobleni); padding: 6px 8px; margin-top: 4px; }
+.volby { display: flex; gap: 14px; flex-wrap: wrap; margin: 2px 0 6px; }
+.volby.svisle { flex-direction: column; gap: 6px; }
+.volby label, .zaskrt { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.zaskrt { margin-top: 10px; }
+input[type="radio"], input[type="checkbox"] { accent-color: var(--akcent); margin: 0; }
+.tlacitka { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+#poslat-vyrez { margin-top: 10px; width: 100%; }
+.napoveda { font-size: 12.5px; color: var(--text-tlumeny); }
+
+/* Dialogy */
+.dialog { background: var(--povrch-1); color: var(--text); border: 1px solid var(--linka); border-radius: 12px; padding: 20px 22px; width: min(440px, 92vw); }
+.dialog.siroky { width: min(720px, 94vw); }
+.dialog::backdrop { background: rgba(5, 7, 12, 0.6); }
+.dialog h2 { margin: 0 0 14px; font-weight: 500; font-size: 20px; }
+.dialog form > label, .dvojice label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; color: var(--text-tlumeny); font-size: 13px; }
+.dialog input:not([type="radio"]):not([type="checkbox"]) { background: var(--povrch-0); border: 1px solid var(--linka); border-radius: var(--zaobleni); padding: 7px 9px; color: var(--text); font-size: 14px; }
+.dvojice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dole { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.tabulka { width: 100%; border-collapse: collapse; margin-top: 14px; }
+.tabulka th { text-align: left; font-weight: 500; font-size: 12px; color: var(--text-tlumeny); padding: 6px 8px; border-bottom: 1px solid var(--linka); }
+.tabulka td { padding: 7px 8px; border-bottom: 1px solid var(--linka); }
+.tabulka tr.aktualni .jmeno { color: var(--akcent); }
+.tabulka .akce { text-align: right; white-space: nowrap; }
+.tabulka .akce button { background: none; border: 1px solid var(--linka); border-radius: 6px; padding: 3px 9px; margin-left: 4px; cursor: pointer; font-size: 12.5px; }
+.tabulka .akce button:hover { border-color: var(--akcent-tlumeny); }
+
+/* Hlášky */
+.hlaska { position: fixed; left: 50%; bottom: 52px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+  background: var(--povrch-2); border: 1px solid var(--linka); border-radius: 999px; padding: 8px 18px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); }
+.hlaska.viditelna { opacity: 1; transform: translate(-50%, 0); }
+.hlaska.chyba { border-color: var(--chyba); color: #f3c3bc; }
+
+/* ---------- Hráčská obrazovka ---------- */
+.hraci-obrazovka { position: fixed; inset: 0; background: #07080c; }
+#platno-hraci { width: 100%; height: 100%; display: block; }
+.cekam { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--text-tlumeny); padding: 40px; }
+.cekam .nadpis { font-size: 42px; color: var(--text); margin: 0 0 10px; letter-spacing: 0.04em; }
+.cekam .tip { margin-top: 26px; font-size: 13px; opacity: 0.7; }
+body.bez-kurzoru, body.bez-kurzoru * { cursor: none !important; }
+</style>
+</head>
+<body>
+
+<div id="admin" class="admin" hidden>
+  <header class="lista">
+    <button id="tl-mapy" class="tl" title="Moje mapy, nová mapa, otevřít ze souboru">☰ Mapy</button>
+    <input id="nazev" class="nazev" spellcheck="false" aria-label="Název mapy">
+    <div class="prepinac" title="Přepnout (M)">
+      <button data-rezim="editor">Editor</button><button data-rezim="hra">Hra</button>
+    </div>
+    <span class="mezera"></span>
+    <span id="ulozeni" class="tlumene"></span>
+    <button id="tl-zpet" class="tl ikonove" title="Zpět (Ctrl+Z)">↶</button>
+    <button id="tl-vpred" class="tl ikonove" title="Znovu (Ctrl+Y)">↷</button>
+    <button id="tl-soubor" class="tl" title="Uložit mapu do souboru .json (Ctrl+S)">Uložit do souboru</button>
+    <button id="tl-hraci" class="tl hraci"><span class="tecka"></span>Hráčská obrazovka</button>
+  </header>
+
+  <nav id="nastroje" class="nastroje" aria-label="Nástroje"></nav>
+
+  <main class="plocha">
+    <canvas id="platno"></canvas>
+    <div class="stavovy">
+      <span id="tip"></span>
+      <span class="mezera"></span>
+      <span>Políčko <b id="poloha">–</b></span>
+      <button id="tl-vejit" class="odkaz" title="Celá mapa (0)">Zoom <b id="zoom">100 %</b></button>
+    </div>
+  </main>
+
+  <aside class="panel">
+    <section data-pro="stetec">
+      <h2>Štětec</h2>
+      <label class="radek">Velikost <output id="stetec-hodnota"></output></label>
+      <input id="stetec" type="range" min="0.5" max="12" step="0.5">
+      <p class="napoveda">Klávesy [ a ] mění velikost.</p>
+    </section>
+
+    <section data-rezim="editor">
+      <h2>Pavučiny</h2>
+      <label class="radek">Velikost <output id="pavucina-hodnota"></output></label>
+      <input id="pavucina" type="range" min="0.75" max="3" step="0.25">
+      <label class="zaskrt"><input id="skryte" type="checkbox"> Nové pavučiny skryté před hráči</label>
+    </section>
+
+    <section data-rezim="editor">
+      <h2>Mřížka</h2>
+      <div class="volby">
+        <label><input type="radio" name="mrizka" value="ctverec"> Čtverce</label>
+        <label><input type="radio" name="mrizka" value="hex"> Šestiúhelníky</label>
+      </div>
+      <label class="radek">Viditelnost u mě <output id="kryti-dm-hodnota"></output></label>
+      <input id="kryti-dm" type="range" min="0" max="100" step="5">
+      <label class="radek">Viditelnost u hráčů <output id="kryti-hraci-hodnota"></output></label>
+      <input id="kryti-hraci" type="range" min="0" max="100" step="5">
+    </section>
+
+    <section data-rezim="editor">
+      <h2>Mapa</h2>
+      <p id="rozmer" class="tlumene"></p>
+      <div class="tlacitka">
+        <button id="tl-velikost" class="tl">Změnit velikost…</button>
+        <button id="export-png" class="tl" title="Celá mapa pro DM, bez mlhy">Export PNG</button>
+      </div>
+    </section>
+
+    <section data-rezim="hra">
+      <h2>Odkrytí z bodu</h2>
+      <label class="radek" for="dosah">Dosah světla</label>
+      <select id="dosah">
+        <option value="20">20 ft (svíčka)</option>
+        <option value="30">30 ft</option>
+        <option value="40">40 ft (pochodeň)</option>
+        <option value="60">60 ft (lucerna, vidění ve tmě)</option>
+        <option value="90">90 ft</option>
+        <option value="120">120 ft</option>
+        <option value="0">Neomezeně</option>
+      </select>
+    </section>
+
+    <section data-rezim="hra">
+      <h2>Výřez u hráčů</h2>
+      <div class="volby svisle">
+        <label><input type="radio" name="vyrez" value="odkryte"> Podle odkrytého</label>
+        <label><input type="radio" name="vyrez" value="cela"> Celá mapa</label>
+        <label><input type="radio" name="vyrez" value="muj"> Můj výřez</label>
+      </div>
+      <button id="poslat-vyrez" class="tl plne" hidden>Poslat, co teď vidím</button>
+    </section>
+
+    <section data-rezim="hra">
+      <h2>Mlha</h2>
+      <div class="tlacitka">
+        <button id="odkryt-vse" class="tl">Odkrýt vše</button>
+        <button id="zakryt-vse" class="tl">Zakrýt vše</button>
+      </div>
+    </section>
+
+    <section data-rezim="editor">
+      <h2>Mlha</h2>
+      <label class="zaskrt"><input id="ukazat-mlhu" type="checkbox"> Ukázat mlhu i v Editoru</label>
+    </section>
+
+    <section class="napoveda-sekce">
+      <h2>Ovládání</h2>
+      <p class="napoveda">Kolečko = přiblížení · pravé tlačítko nebo mezerník = posun · 0 = celá mapa · M = Editor / Hra · Ctrl+Z = zpět</p>
+    </section>
+  </aside>
+
+  <dialog id="dlg-mapy" class="dialog siroky">
+    <h2>Mapy</h2>
+    <div class="tlacitka">
+      <button id="mapy-nova" class="tl plne">Nová mapa…</button>
+      <button id="mapy-soubor" class="tl">Otevřít ze souboru…</button>
+    </div>
+    <table class="tabulka">
+      <thead><tr><th>Název</th><th>Políček</th><th>Upraveno</th><th></th></tr></thead>
+      <tbody id="seznam-map"></tbody>
+    </table>
+    <p class="napoveda">Mapy se samy ukládají v tomto prohlížeči. Soubor .json je záloha a přenos na jiný počítač.</p>
+    <div class="dole"><button class="tl" data-zavrit>Zavřít</button></div>
+  </dialog>
+
+  <dialog id="dlg-nova" class="dialog">
+    <form id="form-nova">
+      <h2>Nová mapa</h2>
+      <label>Název <input name="nazev" value="Nová jeskyně" required></label>
+      <div class="dvojice">
+        <label>Šířka (políček) <input name="sirka" type="number" min="5" max="100" value="60" required></label>
+        <label>Výška (políček) <input name="vyska" type="number" min="5" max="100" value="40" required></label>
+      </div>
+      <div class="volby">
+        <label><input type="radio" name="mrizka" value="ctverec" checked> Čtverce</label>
+        <label><input type="radio" name="mrizka" value="hex"> Šestiúhelníky</label>
+      </div>
+      <p class="napoveda">1 políčko = 5 ft. Velikost jde později změnit.</p>
+      <div class="dole"><button type="button" class="tl" data-zavrit>Zrušit</button><button class="tl plne">Založit</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-velikost" class="dialog">
+    <form id="form-velikost">
+      <h2>Velikost plátna</h2>
+      <div class="dvojice">
+        <label>Šířka (políček) <input id="vel-sirka" type="number" min="5" max="100" required></label>
+        <label>Výška (políček) <input id="vel-vyska" type="number" min="5" max="100" required></label>
+      </div>
+      <p class="napoveda">Jeskyně zůstane uprostřed. Co se nevejde, se ořízne (jde vrátit přes Zpět).</p>
+      <div class="dole"><button type="button" class="tl" data-zavrit>Zrušit</button><button class="tl plne">Změnit</button></div>
+    </form>
+  </dialog>
+
+  <div id="hlaska" class="hlaska" role="status"></div>
+</div>
+
+<div id="hraci" class="hraci-obrazovka" hidden>
+  <canvas id="platno-hraci"></canvas>
+  <div id="cekam" class="cekam">
+    <p class="nadpis">Jeskyně</p>
+    <p id="cekam-text">Čekám na DM…</p>
+    <p class="tip">F11 nebo dvojklik = celá obrazovka</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  // jeskyne/jadro/model.js
+  var FORMAT = "dnd-jeskyne";
+  var VERZE = 1;
+  var JEMNOST = 4;
+  var MIN_ROZMER = 5;
+  var MAX_ROZMER = 100;
+  var STOPY_NA_POLICKO = 5;
+  var TYPY_MRIZKY = ["ctverec", "hex"];
+  var omezit = (v, min, max) => Math.min(max, Math.max(min, v));
+  var celeCislo = (v, vychozi) => Number.isFinite(Number(v)) ? Math.round(Number(v)) : vychozi;
+  function rozmeryJemne(mapa) {
+    return { w: mapa.sirka * JEMNOST, h: mapa.vyska * JEMNOST };
+  }
+  function noveSemeno() {
+    return Math.floor(Math.random() * 2 ** 31);
+  }
+  function novaMapa({ nazev = "Nová jeskyně", sirka = 60, vyska = 40, mrizka = "ctverec", semeno = noveSemeno() } = {}) {
+    sirka = omezit(celeCislo(sirka, 60), MIN_ROZMER, MAX_ROZMER);
+    vyska = omezit(celeCislo(vyska, 40), MIN_ROZMER, MAX_ROZMER);
+    const n = sirka * JEMNOST * vyska * JEMNOST;
+    return {
+      nazev: String(nazev || "Nová jeskyně"),
+      sirka,
+      vyska,
+      semeno: semeno >>> 0,
+      mrizka: { typ: TYPY_MRIZKY.includes(mrizka) ? mrizka : "ctverec", dm: 40, hraci: 15 },
+      jeskyne: new Uint8Array(n),
+      voda: new Uint8Array(n),
+      mlha: new Uint8Array(n),
+      pavuciny: []
+    };
+  }
+  function malovatKruh(maska, w, h, cx, cy, r, hodnota) {
+    const x0 = Math.max(0, Math.floor(cx - r));
+    const x1 = Math.min(w - 1, Math.ceil(cx + r));
+    const y0 = Math.max(0, Math.floor(cy - r));
+    const y1 = Math.min(h - 1, Math.ceil(cy + r));
+    const r2 = r * r;
+    let zmena = null;
+    for (let y = y0; y <= y1; y++) {
+      const dy = y + 0.5 - cy;
+      for (let x = x0; x <= x1; x++) {
+        const dx = x + 0.5 - cx;
+        if (dx * dx + dy * dy > r2) continue;
+        const i = y * w + x;
+        if (maska[i] === hodnota) continue;
+        maska[i] = hodnota;
+        zmena = rozsirit(zmena, x, y);
+      }
+    }
+    return zmena;
+  }
+  function malovatTah(maska, w, h, x0, y0, x1, y1, r, hodnota) {
+    const delka = Math.hypot(x1 - x0, y1 - y0);
+    const kroku = Math.max(1, Math.ceil(delka / Math.max(0.5, r / 4)));
+    let zmena = null;
+    for (let k = 0; k <= kroku; k++) {
+      const t = k / kroku;
+      zmena = sloucit(zmena, malovatKruh(maska, w, h, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r, hodnota));
+    }
+    return zmena;
+  }
+  function rozsirit(obd, x, y) {
+    if (!obd) return { x0: x, y0: y, x1: x, y1: y };
+    if (x < obd.x0) obd.x0 = x;
+    if (y < obd.y0) obd.y0 = y;
+    if (x > obd.x1) obd.x1 = x;
+    if (y > obd.y1) obd.y1 = y;
+    return obd;
+  }
+  function sloucit(a, b) {
+    if (!a) return b ? { ...b } : null;
+    if (!b) return a;
+    return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) };
+  }
+  function zmenitVelikost(mapa, sirka, vyska) {
+    sirka = omezit(celeCislo(sirka, mapa.sirka), MIN_ROZMER, MAX_ROZMER);
+    vyska = omezit(celeCislo(vyska, mapa.vyska), MIN_ROZMER, MAX_ROZMER);
+    const posunX = Math.floor((sirka - mapa.sirka) / 2);
+    const posunY = Math.floor((vyska - mapa.vyska) / 2);
+    const stare = rozmeryJemne(mapa);
+    const nw = sirka * JEMNOST;
+    const nh = vyska * JEMNOST;
+    const prenest = (maska) => {
+      const nova = new Uint8Array(nw * nh);
+      for (let y = 0; y < stare.h; y++) {
+        const ny = y + posunY * JEMNOST;
+        if (ny < 0 || ny >= nh) continue;
+        for (let x = 0; x < stare.w; x++) {
+          const nx = x + posunX * JEMNOST;
+          if (nx < 0 || nx >= nw) continue;
+          nova[ny * nw + nx] = maska[y * stare.w + x];
+        }
+      }
+      return nova;
+    };
+    return {
+      ...mapa,
+      sirka,
+      vyska,
+      jeskyne: prenest(mapa.jeskyne),
+      voda: prenest(mapa.voda),
+      mlha: prenest(mapa.mlha),
+      pavuciny: mapa.pavuciny.map((p) => ({ ...p, x: p.x + posunX, y: p.y + posunY })).filter((p) => p.x >= 0 && p.y >= 0 && p.x <= sirka && p.y <= vyska)
+    };
+  }
+  function kopie(mapa) {
+    return {
+      ...mapa,
+      mrizka: { ...mapa.mrizka },
+      jeskyne: mapa.jeskyne.slice(),
+      voda: mapa.voda.slice(),
+      mlha: mapa.mlha.slice(),
+      pavuciny: mapa.pavuciny.map((p) => ({ ...p }))
+    };
+  }
+  function rleZakodovat(maska) {
+    const bajty = [];
+    const zapsat = (n) => {
+      while (n >= 128) {
+        bajty.push(n & 127 | 128);
+        n >>>= 7;
+      }
+      bajty.push(n);
+    };
+    let hodnota = 0;
+    let delka = 0;
+    for (let i = 0; i < maska.length; i++) {
+      const v = maska[i] ? 1 : 0;
+      if (v === hodnota) delka++;
+      else {
+        zapsat(delka);
+        hodnota = v;
+        delka = 1;
+      }
+    }
+    zapsat(delka);
+    let s = "";
+    for (let i = 0; i < bajty.length; i += 32768) s += String.fromCharCode.apply(null, bajty.slice(i, i + 32768));
+    return btoa(s);
+  }
+  function rleDekodovat(text, n) {
+    const maska = new Uint8Array(n);
+    if (!text) return maska;
+    const s = atob(text);
+    let pozice = 0;
+    let hodnota = 0;
+    let i = 0;
+    while (i < s.length) {
+      let delka = 0;
+      let posun = 0;
+      let b;
+      do {
+        b = s.charCodeAt(i++);
+        delka |= (b & 127) << posun;
+        posun += 7;
+      } while (b & 128 && i < s.length);
+      if (pozice + delka > n) throw new Error("Vrstva mapy je delší než plátno.");
+      if (hodnota) maska.fill(1, pozice, pozice + delka);
+      pozice += delka;
+      hodnota ^= 1;
+    }
+    if (pozice !== n) throw new Error("Vrstva mapy neodpovídá velikosti plátna.");
+    return maska;
+  }
+  function serializovat(mapa, { sMlhou = true } = {}) {
+    return {
+      format: FORMAT,
+      verze: VERZE,
+      nazev: mapa.nazev,
+      sirka: mapa.sirka,
+      vyska: mapa.vyska,
+      jemnost: JEMNOST,
+      semeno: mapa.semeno,
+      mrizka: { ...mapa.mrizka },
+      jeskyne: rleZakodovat(mapa.jeskyne),
+      voda: rleZakodovat(mapa.voda),
+      pavuciny: mapa.pavuciny.map((p) => ({ x: zaokrouhlit(p.x), y: zaokrouhlit(p.y), r: p.r, semeno: p.semeno, skryta: !!p.skryta })),
+      ...sMlhou ? { mlha: rleZakodovat(mapa.mlha) } : {}
+    };
+  }
+  var zaokrouhlit = (v) => Math.round(v * 100) / 100;
+  function nacist(data) {
+    if (!data || typeof data !== "object") throw new Error("Soubor není mapa jeskyně.");
+    if (data.format !== FORMAT) throw new Error('Soubor není mapa jeskyně (chybí "format": "dnd-jeskyne").');
+    if (data.verze > VERZE) throw new Error(`Mapu uložila novější verze aplikace (${data.verze}). Stáhni novou verzi.`);
+    if (data.jemnost !== JEMNOST) throw new Error("Mapa má jinou jemnost mřížky, než tahle verze umí.");
+    const sirka = celeCislo(data.sirka, NaN);
+    const vyska = celeCislo(data.vyska, NaN);
+    if (!(sirka >= MIN_ROZMER && sirka <= MAX_ROZMER && vyska >= MIN_ROZMER && vyska <= MAX_ROZMER)) {
+      throw new Error(`Rozměr mapy musí být ${MIN_ROZMER}–${MAX_ROZMER} políček.`);
+    }
+    const mapa = novaMapa({ nazev: data.nazev, sirka, vyska, mrizka: data.mrizka?.typ, semeno: Number(data.semeno) || 1 });
+    const n = mapa.jeskyne.length;
+    mapa.jeskyne = rleDekodovat(data.jeskyne, n);
+    mapa.voda = rleDekodovat(data.voda, n);
+    mapa.mlha = rleDekodovat(data.mlha, n);
+    mapa.mrizka.dm = omezit(celeCislo(data.mrizka?.dm, 40), 0, 100);
+    mapa.mrizka.hraci = omezit(celeCislo(data.mrizka?.hraci, 15), 0, 100);
+    mapa.pavuciny = (Array.isArray(data.pavuciny) ? data.pavuciny : []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).map((p) => ({ x: p.x, y: p.y, r: omezit(Number(p.r) || 1.5, 0.5, 4), semeno: (Number(p.semeno) || 1) >>> 0, skryta: !!p.skryta }));
+    return mapa;
+  }
+
+  // jeskyne/jadro/mlha.js
+  var JE_SKALA = (jeskyne, w, h, x, y) => x < 0 || y < 0 || x >= w || y >= h || jeskyne[y * w + x] !== 1;
+  function viditelnostZBodu(jeskyne, w, h, cx, cy, dosah) {
+    const videt = new Uint8Array(w * h);
+    const maxDosah = Math.min(dosah, Math.hypot(w, h));
+    const paprsku = Math.min(4e3, Math.max(360, Math.ceil(2 * Math.PI * maxDosah * 2)));
+    const krok = 0.35;
+    const sx = Math.floor(cx);
+    const sy = Math.floor(cy);
+    if (sx >= 0 && sy >= 0 && sx < w && sy < h) videt[sy * w + sx] = 1;
+    for (let p = 0; p < paprsku; p++) {
+      const uhel = p / paprsku * Math.PI * 2;
+      const dx = Math.cos(uhel) * krok;
+      const dy = Math.sin(uhel) * krok;
+      let x = cx;
+      let y = cy;
+      let bx = sx;
+      let by = sy;
+      for (let ujito = 0; ujito <= maxDosah; ujito += krok) {
+        x += dx;
+        y += dy;
+        const nx = Math.floor(x);
+        const ny = Math.floor(y);
+        if (nx === bx && ny === by) continue;
+        if (nx !== bx && ny !== by && JE_SKALA(jeskyne, w, h, nx, by) && JE_SKALA(jeskyne, w, h, bx, ny)) break;
+        bx = nx;
+        by = ny;
+        if (bx < 0 || by < 0 || bx >= w || by >= h) break;
+        videt[by * w + bx] = 1;
+        if (jeskyne[by * w + bx] !== 1) break;
+      }
+    }
+    return videt;
+  }
+  function odkrytZBodu(jeskyne, mlha, w, h, cx, cy, dosah, okraj = 3) {
+    const videt = viditelnostZBodu(jeskyne, w, h, cx, cy, dosah);
+    let zmena = null;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (!videt[i]) continue;
+        if (!mlha[i]) {
+          mlha[i] = 1;
+          zmena = rozsirit(zmena, x, y);
+        }
+        if (jeskyne[i] !== 1) continue;
+        for (let oy = -okraj; oy <= okraj; oy++) {
+          for (let ox = -okraj; ox <= okraj; ox++) {
+            const xx = x + ox;
+            const yy = y + oy;
+            if (xx < 0 || yy < 0 || xx >= w || yy >= h || ox * ox + oy * oy > okraj * okraj) continue;
+            const j = yy * w + xx;
+            if (jeskyne[j] === 1 || mlha[j]) continue;
+            mlha[j] = 1;
+            zmena = sloucit(zmena, { x0: xx, y0: yy, x1: xx, y1: yy });
+          }
+        }
+      }
+    }
+    return zmena;
+  }
+  function obdelnikOdkryteho(mlha, w, h) {
+    let obd = null;
+    for (let y = 0; y < h; y++) {
+      const r = y * w;
+      for (let x = 0; x < w; x++) if (mlha[r + x]) obd = rozsirit(obd, x, y);
+    }
+    return obd;
+  }
+
+  // jeskyne/jadro/pole.js
+  var NEKONECNO = 1e20;
+  function edt1d(f, n, d, v, z) {
+    let k = 0;
+    v[0] = 0;
+    z[0] = -NEKONECNO;
+    z[1] = NEKONECNO;
+    for (let q = 1; q < n; q++) {
+      let s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      while (s <= z[k]) {
+        k--;
+        s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      }
+      k++;
+      v[k] = q;
+      z[k] = s;
+      z[k + 1] = NEKONECNO;
+    }
+    k = 0;
+    for (let q = 0; q < n; q++) {
+      while (z[k + 1] < q) k++;
+      d[q] = (q - v[k]) * (q - v[k]) + f[v[k]];
+    }
+  }
+  function ctverecVzdalenosti(w, h, jeCil) {
+    const out = new Float64Array(w * h);
+    const n = Math.max(w, h);
+    const f = new Float64Array(n);
+    const d = new Float64Array(n);
+    const v = new Int32Array(n);
+    const z = new Float64Array(n + 1);
+    for (let i = 0; i < w * h; i++) out[i] = jeCil(i) ? 0 : NEKONECNO;
+    for (let x = 0; x < w; x++) {
+      for (let y = 0; y < h; y++) f[y] = out[y * w + x];
+      edt1d(f, h, d, v, z);
+      for (let y = 0; y < h; y++) out[y * w + x] = d[y];
+    }
+    for (let y = 0; y < h; y++) {
+      const r = y * w;
+      for (let x = 0; x < w; x++) f[x] = out[r + x];
+      edt1d(f, w, d, v, z);
+      for (let x = 0; x < w; x++) out[r + x] = d[x];
+    }
+    return out;
+  }
+  function poleVzdalenosti(maska, w, h, limit = 24) {
+    const pw = w + 2;
+    const ph = h + 2;
+    const uvnitr = (i) => {
+      const x = i % pw - 1;
+      const y = (i / pw | 0) - 1;
+      return x >= 0 && y >= 0 && x < w && y < h && maska[y * w + x] === 1;
+    };
+    const kVenku = ctverecVzdalenosti(pw, ph, (i) => !uvnitr(i));
+    const kUvnitr = ctverecVzdalenosti(pw, ph, uvnitr);
+    const pole = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const pi = (y + 1) * pw + (x + 1);
+        const hodnota = maska[y * w + x] === 1 ? Math.sqrt(kVenku[pi]) - 0.5 : -(Math.sqrt(kUvnitr[pi]) - 0.5);
+        pole[y * w + x] = hodnota > limit ? limit : hodnota < -limit ? -limit : hodnota;
+      }
+    }
+    return pole;
+  }
+  function vzorek(pole, w, h, x, y, mimo = -24) {
+    const fx = x - 0.5;
+    const fy = y - 0.5;
+    const x0 = Math.floor(fx);
+    const y0 = Math.floor(fy);
+    const tx = fx - x0;
+    const ty = fy - y0;
+    const hodnota = (xx, yy) => xx < 0 || yy < 0 || xx >= w || yy >= h ? mimo : pole[yy * w + xx];
+    const a = hodnota(x0, y0);
+    const b = hodnota(x0 + 1, y0);
+    const c = hodnota(x0, y0 + 1);
+    const d = hodnota(x0 + 1, y0 + 1);
+    return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+  }
+
+  // jeskyne/jadro/sum.js
+  function hash2(x, y, semeno) {
+    let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(semeno | 0, 2246822519);
+    h = Math.imul(h ^ h >>> 13, 1274126177);
+    h ^= h >>> 16;
+    return (h >>> 0) / 4294967296;
+  }
+  var hladko = (t) => t * t * (3 - 2 * t);
+  function sum2(x, y, semeno) {
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const tx = hladko(x - x0);
+    const ty = hladko(y - y0);
+    const a = hash2(x0, y0, semeno);
+    const b = hash2(x0 + 1, y0, semeno);
+    const c = hash2(x0, y0 + 1, semeno);
+    const d = hash2(x0 + 1, y0 + 1, semeno);
+    return ((a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty) * 2 - 1;
+  }
+  function fbm(x, y, semeno, oktavy) {
+    let s = 0;
+    for (let i = 0; i < oktavy.length; i++) {
+      const [f, a] = oktavy[i];
+      s += sum2(x * f + i * 17.3, y * f - i * 9.1, semeno + i * 1013) * a;
+    }
+    return s;
+  }
+  function nahoda(semeno) {
+    let a = semeno >>> 0;
+    return () => {
+      a = a + 1831565813 >>> 0;
+      let t = a;
+      t = Math.imul(t ^ t >>> 15, t | 1);
+      t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  // jeskyne/jadro/mrizka.js
+  var S3 = Math.sqrt(3);
+  var HEX_A = 0.5;
+  var HEX_R = HEX_A * 2 / S3;
+  function stredHexu(x, y) {
+    const q = 2 / 3 * x / HEX_R;
+    const r = (-x / 3 + S3 / 3 * y) / HEX_R;
+    let rx = Math.round(q);
+    let rz = Math.round(r);
+    const ry = Math.round(-q - r);
+    const dx = Math.abs(rx - q);
+    const dy = Math.abs(ry + q + r);
+    const dz = Math.abs(rz - r);
+    if (dx > dy && dx > dz) rx = -ry - rz;
+    else if (dz > dy) rz = -rx - ry;
+    rx += 0;
+    rz += 0;
+    return { q: rx, r: rz, x: HEX_R * 1.5 * rx, y: HEX_R * S3 * (rz + rx / 2) };
+  }
+  function vzdalenostKMrizce(typ, x, y) {
+    if (typ === "hex") {
+      const s = stredHexu(x, y);
+      const px = Math.abs(x - s.x);
+      const py = Math.abs(y - s.y);
+      return HEX_A - Math.max(py, px * (S3 / 2) + py / 2);
+    }
+    const dx = Math.abs(x - Math.round(x));
+    const dy = Math.abs(y - Math.round(y));
+    return dx < dy ? dx : dy;
+  }
+
+  // jeskyne/jadro/kresleni.js
+  var PX = 32;
+  var BARVY = {
+    skala: [62, 61, 75],
+    podlaha: [44, 43, 60],
+    lem: [226, 232, 240],
+    voda: [21, 22, 40],
+    vlnky: [118, 128, 168],
+    breh: [168, 178, 212],
+    mrizka: [150, 152, 178]
+  };
+  var OKTAVY_OKRAJE = [[0.7, 0.2], [2.1, 0.085], [6.2, 0.032]];
+  var OKTAVY_VODY = [[1.1, 0.11], [3.4, 0.045]];
+  var JINOVATKA = 0.55;
+  var omezit01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
+  function vykreslitDlazdici(p, x0, y0, tw, th, cil = new Uint8ClampedArray(tw * th * 4)) {
+    const { poleJeskyne, poleVody, w, h, semeno } = p;
+    const kryti = omezit01((p.kryti ?? 40) / 100) * 0.55;
+    const typ = p.mrizka || "ctverec";
+    const S = BARVY.skala;
+    const P = BARVY.podlaha;
+    const L = BARVY.lem;
+    const V = BARVY.voda;
+    let o = 0;
+    for (let py = 0; py < th; py++) {
+      const Y = y0 + py;
+      const v = (Y + 0.5) / PX;
+      for (let px = 0; px < tw; px++, o += 4) {
+        const X = x0 + px;
+        const u = (X + 0.5) / PX;
+        const sdf = vzorek(poleJeskyne, w, h, u * JEMNOST, v * JEMNOST) / JEMNOST;
+        if (sdf < -1.1) {
+          cil[o] = S[0];
+          cil[o + 1] = S[1];
+          cil[o + 2] = S[2];
+          cil[o + 3] = 255;
+          continue;
+        }
+        const f = sdf > 1.1 ? sdf : sdf + fbm(u, v, semeno, OKTAVY_OKRAJE);
+        let ir = 0, ig = 0, ib = 0;
+        if (f > -0.03) {
+          const tex = sum2(u * 2.3, v * 2.3, semeno + 77) * 4 + sum2(u * 9, v * 9, semeno + 78) * 2.5;
+          let r2 = P[0] + tex, g2 = P[1] + tex, b2 = P[2] + tex * 1.2;
+          if (hash2(X >> 1, Y >> 1, semeno + 5) < 5e-3) {
+            r2 += 14;
+            g2 += 14;
+            b2 += 16;
+          }
+          if (f < 0.35) {
+            const stin = (1 - f / 0.35) ** 2 * 9;
+            r2 -= stin;
+            g2 -= stin;
+            b2 -= stin * 0.8;
+          }
+          const sdfV = vzorek(poleVody, w, h, u * JEMNOST, v * JEMNOST) / JEMNOST;
+          if (sdfV > -0.5) {
+            const fw = sdfV + fbm(u, v, semeno + 999, OKTAVY_VODY);
+            const aw = omezit01((fw + 0.015) / 0.03);
+            if (aw > 0) {
+              const vt = sum2(u * 3, v * 3, semeno + 31) * 3;
+              let wr = V[0] + vt, wg = V[1] + vt, wb = V[2] + vt * 1.4;
+              for (const hladina of [0.2, 0.42]) {
+                const a = omezit01(1 - Math.abs(fw - hladina) / 0.022) * 0.22;
+                wr += (BARVY.vlnky[0] - wr) * a;
+                wg += (BARVY.vlnky[1] - wg) * a;
+                wb += (BARVY.vlnky[2] - wb) * a;
+              }
+              r2 += (wr - r2) * aw;
+              g2 += (wg - g2) * aw;
+              b2 += (wb - b2) * aw;
+            }
+            const ab = omezit01(1 - Math.abs(fw - 0.03) / 0.022) * 0.5;
+            if (ab > 0) {
+              r2 += (BARVY.breh[0] - r2) * ab;
+              g2 += (BARVY.breh[1] - g2) * ab;
+              b2 += (BARVY.breh[2] - b2) * ab;
+            }
+          }
+          if (kryti > 0) {
+            const d = vzdalenostKMrizce(typ, u, v) * PX;
+            const a = omezit01(1 - (d - 0.35) / 0.9) * kryti;
+            if (a > 0) {
+              r2 += (BARVY.mrizka[0] - r2) * a;
+              g2 += (BARVY.mrizka[1] - g2) * a;
+              b2 += (BARVY.mrizka[2] - b2) * a;
+            }
+          }
+          ir = r2;
+          ig = g2;
+          ib = b2;
+        }
+        let or = S[0], og = S[1], ob = S[2];
+        if (f < 0.03) {
+          const t = omezit01(-f / JINOVATKA);
+          const blizko = 1 - t;
+          const zare = blizko ** 2.2 * 0.26;
+          or += (L[0] - or) * zare;
+          og += (L[1] - og) * zare;
+          ob += (L[2] - ob) * zare;
+          const pst = blizko ** 1.7 * 0.6;
+          if (hash2(X, Y, semeno + 3) < pst * 0.55 || hash2(X >> 1, Y >> 1, semeno + 4) < pst * 0.3) {
+            const a = 0.2 + 0.65 * blizko;
+            or += (L[0] - or) * a;
+            og += (L[1] - og) * a;
+            ob += (L[2] - ob) * a;
+          }
+        }
+        const af = omezit01((f + 0.012) / 0.024);
+        let r = or + (ir - or) * af, g = og + (ig - og) * af, b = ob + (ib - ob) * af;
+        const lem = omezit01(1 - (Math.abs(f) - 0.018) / 0.024);
+        if (lem > 0) {
+          r += (L[0] - r) * lem;
+          g += (L[1] - g) * lem;
+          b += (L[2] - b) * lem;
+        }
+        cil[o] = r;
+        cil[o + 1] = g;
+        cil[o + 2] = b;
+        cil[o + 3] = 255;
+      }
+    }
+    return cil;
+  }
+
+  // jeskyne/jadro/pavuciny.js
+  function dosahPaprsku(jeskyne, w, h, x, y, uhel, max) {
+    const krok = 0.2 / JEMNOST;
+    const dx = Math.cos(uhel);
+    const dy = Math.sin(uhel);
+    for (let d = 0; d <= max; d += krok) {
+      const bx = Math.floor((x + dx * d) * JEMNOST);
+      const by = Math.floor((y + dy * d) * JEMNOST);
+      if (bx < 0 || by < 0 || bx >= w || by >= h || jeskyne[by * w + bx] !== 1) return Math.max(0, d - krok);
+    }
+    return max;
+  }
+  function geometriePavuciny(pavucina, jeskyne, w, h) {
+    const { x, y, r } = pavucina;
+    const bx = Math.floor(x * JEMNOST);
+    const by = Math.floor(y * JEMNOST);
+    if (bx < 0 || by < 0 || bx >= w || by >= h || jeskyne[by * w + bx] !== 1) return null;
+    const rnd = nahoda(pavucina.semeno || 1);
+    const pocet = 7 + Math.floor(rnd() * 4);
+    const zaklad = rnd() * Math.PI * 2;
+    const vlakna = [];
+    for (let i = 0; i < pocet; i++) {
+      const uhel = zaklad + (i + (rnd() - 0.5) * 0.5) * (Math.PI * 2 / pocet);
+      const delka = dosahPaprsku(jeskyne, w, h, x, y, uhel, r * (0.8 + rnd() * 0.25));
+      vlakna.push({ uhel, delka });
+    }
+    const pocetKruhu = 4 + Math.floor(rnd() * 3);
+    const kruhy = [];
+    for (let k = 0; k < pocetKruhu; k++) {
+      const podil = (k + 1) / (pocetKruhu + 1) * (0.92 + rnd() * 0.1);
+      const useky = [];
+      for (let i = 0; i < pocet; i++) {
+        const a = vlakna[i];
+        const b = vlakna[(i + 1) % pocet];
+        const da = a.delka * podil;
+        const db = b.delka * podil;
+        if (da < 0.08 || db < 0.08) continue;
+        const x1 = x + Math.cos(a.uhel) * da;
+        const y1 = y + Math.sin(a.uhel) * da;
+        const x2 = x + Math.cos(b.uhel) * db;
+        const y2 = y + Math.sin(b.uhel) * db;
+        const proves = 0.82 + rnd() * 0.06;
+        useky.push([x1, y1, x + ((x1 + x2) / 2 - x) * proves, y + ((y1 + y2) / 2 - y) * proves, x2, y2]);
+      }
+      kruhy.push(useky);
+    }
+    return {
+      stred: [x, y],
+      vlakna: vlakna.map((v) => [x + Math.cos(v.uhel) * v.delka, y + Math.sin(v.uhel) * v.delka]),
+      kruhy
+    };
+  }
+  function kreslitPavucinu(ctx, geo, px, { skryta = false, sila = 1 } = {}) {
+    if (!geo) return;
+    const [sx, sy] = geo.stred;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = skryta ? "rgba(240, 190, 120, 0.85)" : "rgba(232, 236, 246, 0.8)";
+    ctx.lineWidth = Math.max(0.6, px * 0.035) * sila;
+    if (skryta) ctx.setLineDash([px * 0.12, px * 0.1]);
+    ctx.beginPath();
+    for (const [vx, vy] of geo.vlakna) {
+      ctx.moveTo(sx * px, sy * px);
+      ctx.lineTo(vx * px, vy * px);
+    }
+    ctx.stroke();
+    ctx.lineWidth = Math.max(0.5, px * 0.025) * sila;
+    ctx.beginPath();
+    for (const kruh of geo.kruhy) {
+      for (const [x1, y1, cx, cy, x2, y2] of kruh) {
+        ctx.moveTo(x1 * px, y1 * px);
+        ctx.quadraticCurveTo(cx * px, cy * px, x2 * px, y2 * px);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // jeskyne/aplikace/pohled.js
+  var DLAZDICE = 256;
+  var ROZPOCET_MS = 12;
+  var MIN_ZOOM = 0.08;
+  var MAX_ZOOM = 4;
+  var ZVETSENI_MLHY = 3;
+  var OKRAJ_MLHY = 3;
+  var Pohled = class {
+    constructor(platno, { role = "dm", pozadi = "#11131a" } = {}) {
+      this.platno = platno;
+      this.ctx = platno.getContext("2d");
+      this.role = role;
+      this.pozadi = pozadi;
+      this.mapa = null;
+      this.zoom = 1;
+      this.posunX = 0;
+      this.posunY = 0;
+      this.ukazatMlhu = true;
+      this.priKresleni = null;
+      this.priHotovemPodkladu = null;
+      this.fronta = /* @__PURE__ */ new Set();
+      this.animace = null;
+      this.prolnutiMlhy = null;
+      this._snimek = 0;
+      this._dpr = 1;
+      new ResizeObserver(() => this._prizpusobit()).observe(platno);
+      this._prizpusobit();
+    }
+    get kryti() {
+      return this.mapa ? this.role === "dm" ? this.mapa.mrizka.dm : this.mapa.mrizka.hraci : 0;
+    }
+    /** Nová mapa (nebo načtená ze souboru): vše se přepočítá a vykreslí. */
+    nastavitMapu(mapa, { vejitSe = true } = {}) {
+      const zmenaRozmeru = !this.mapa || this.mapa.sirka !== mapa.sirka || this.mapa.vyska !== mapa.vyska;
+      this.mapa = mapa;
+      const { w, h } = rozmeryJemne(mapa);
+      this.w = w;
+      this.h = h;
+      if (zmenaRozmeru || !this.podklad) {
+        this.podklad = document.createElement("canvas");
+        this.podklad.width = mapa.sirka * PX;
+        this.podklad.height = mapa.vyska * PX;
+        const c = this.podklad.getContext("2d");
+        c.fillStyle = "rgb(62, 61, 75)";
+        c.fillRect(0, 0, this.podklad.width, this.podklad.height);
+        this.mlhaPlatno = document.createElement("canvas");
+        this.mlhaPlatno.width = w + 2 * OKRAJ_MLHY;
+        this.mlhaPlatno.height = h + 2 * OKRAJ_MLHY;
+        this.mlhaHladka = document.createElement("canvas");
+        this.mlhaHladka.width = this.mlhaPlatno.width * ZVETSENI_MLHY;
+        this.mlhaHladka.height = this.mlhaPlatno.height * ZVETSENI_MLHY;
+      }
+      this._poleJeskyne = null;
+      this._poleVody = null;
+      this._pavuciny = null;
+      this.prekreslitVse();
+      this.zmenaMlhy({ bezProlnuti: true });
+      if (vejitSe && zmenaRozmeru) this.vejitSe({ x0: 0, y0: 0, x1: mapa.sirka, y1: mapa.vyska }, { okraj: 0.04, animace: false });
+      this.prekreslit();
+    }
+    /** Změna jeskyně v obdélníku buněk (nebo null = celá mapa). */
+    zmenaJeskyne(obd) {
+      this._poleJeskyne = null;
+      this._pavuciny = null;
+      this._doFronty(obd);
+    }
+    zmenaVody(obd) {
+      this._poleVody = null;
+      this._doFronty(obd);
+    }
+    zmenaPavucin() {
+      this._pavuciny = null;
+      this.prekreslit();
+    }
+    prekreslitVse() {
+      this._doFronty(null);
+    }
+    /**
+     * Mlha: maska po buňkách (1 pixel = 1 buňka) zvětšená a rozmazaná, aby okraj nebyl schodovitý.
+     * Kreslí se jen při změně mlhy, ne v každém snímku.
+     */
+    zmenaMlhy({ bezProlnuti = false } = {}) {
+      if (!this.mapa) return;
+      const { w, h } = this;
+      if (this.role === "hraci" && !bezProlnuti) {
+        const stare = document.createElement("canvas");
+        stare.width = this.mlhaHladka.width;
+        stare.height = this.mlhaHladka.height;
+        stare.getContext("2d").drawImage(this.mlhaHladka, 0, 0);
+        this.prolnutiMlhy = { stare, zacatek: performance.now(), delka: 450 };
+      }
+      const c = this.mlhaPlatno.getContext("2d");
+      const obr = c.createImageData(w + 2 * OKRAJ_MLHY, h + 2 * OKRAJ_MLHY);
+      const d = obr.data;
+      const [r, g, b, a] = this.role === "dm" ? [10, 10, 20, 150] : [7, 8, 12, 255];
+      const mlha = this.mapa.mlha;
+      for (let y = -OKRAJ_MLHY, o = 0; y < h + OKRAJ_MLHY; y++) {
+        for (let x = -OKRAJ_MLHY; x < w + OKRAJ_MLHY; x++, o += 4) {
+          const odkryto = x >= 0 && y >= 0 && x < w && y < h && mlha[y * w + x];
+          d[o] = r;
+          d[o + 1] = g;
+          d[o + 2] = b;
+          d[o + 3] = odkryto ? 0 : a;
+        }
+      }
+      c.putImageData(obr, 0, 0);
+      const hc = this.mlhaHladka.getContext("2d");
+      hc.clearRect(0, 0, this.mlhaHladka.width, this.mlhaHladka.height);
+      hc.imageSmoothingEnabled = true;
+      hc.filter = `blur(${ZVETSENI_MLHY * 0.9}px)`;
+      hc.drawImage(this.mlhaPlatno, 0, 0, this.mlhaHladka.width, this.mlhaHladka.height);
+      hc.filter = "none";
+      this.prekreslit();
+    }
+    // ---------- Kamera ----------
+    obrazovkaNaMapu(sx, sy) {
+      return { x: (sx - this.posunX) / this.zoom / PX, y: (sy - this.posunY) / this.zoom / PX };
+    }
+    priblizit(faktor, sx, sy) {
+      const novy = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, this.zoom * faktor));
+      const k = novy / this.zoom;
+      this.posunX = sx - (sx - this.posunX) * k;
+      this.posunY = sy - (sy - this.posunY) * k;
+      this.zoom = novy;
+      this.animace = null;
+      this.prekreslit();
+    }
+    posunout(dx, dy) {
+      this.posunX += dx;
+      this.posunY += dy;
+      this.animace = null;
+      this.prekreslit();
+    }
+    /** Viditelný výřez v políčkách. */
+    vyrez() {
+      const a = this.obrazovkaNaMapu(0, 0);
+      const b = this.obrazovkaNaMapu(this.sirkaCss, this.vyskaCss);
+      return { x0: a.x, y0: a.y, x1: b.x, y1: b.y };
+    }
+    /** Přiblíží a posune tak, aby se obdélník (v políčkách) vešel na plátno. */
+    vejitSe(obd, { okraj = 0.08, animace = true } = {}) {
+      const sw = Math.max(0.5, obd.x1 - obd.x0) * PX;
+      const sh = Math.max(0.5, obd.y1 - obd.y0) * PX;
+      const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(this.sirkaCss / sw, this.vyskaCss / sh) * (1 - okraj * 2)));
+      const cil = {
+        zoom,
+        posunX: this.sirkaCss / 2 - (obd.x0 + obd.x1) / 2 * PX * zoom,
+        posunY: this.vyskaCss / 2 - (obd.y0 + obd.y1) / 2 * PX * zoom
+      };
+      if (!animace) {
+        Object.assign(this, cil);
+        this.animace = null;
+      } else {
+        this.animace = { od: { zoom: this.zoom, posunX: this.posunX, posunY: this.posunY }, cil, zacatek: performance.now(), delka: 700 };
+      }
+      this.prekreslit();
+    }
+    // ---------- Kreslení ----------
+    prekreslit() {
+      if (!this._snimek) this._snimek = requestAnimationFrame(() => this._krok());
+    }
+    _prizpusobit() {
+      const dpr = window.devicePixelRatio || 1;
+      const r = this.platno.getBoundingClientRect();
+      this.sirkaCss = Math.max(1, r.width);
+      this.vyskaCss = Math.max(1, r.height);
+      this._dpr = dpr;
+      this.platno.width = Math.round(this.sirkaCss * dpr);
+      this.platno.height = Math.round(this.vyskaCss * dpr);
+      this.prekreslit();
+    }
+    _doFronty(obd) {
+      if (!this.mapa) return;
+      const sloupcu = Math.ceil(this.podklad.width / DLAZDICE);
+      const radku = Math.ceil(this.podklad.height / DLAZDICE);
+      let tx0 = 0, ty0 = 0, tx1 = sloupcu - 1, ty1 = radku - 1;
+      if (obd) {
+        const okraj = 2 * JEMNOST;
+        const naPx = PX / JEMNOST;
+        tx0 = Math.max(0, Math.floor((obd.x0 - okraj) * naPx / DLAZDICE));
+        ty0 = Math.max(0, Math.floor((obd.y0 - okraj) * naPx / DLAZDICE));
+        tx1 = Math.min(sloupcu - 1, Math.floor((obd.x1 + 1 + okraj) * naPx / DLAZDICE));
+        ty1 = Math.min(radku - 1, Math.floor((obd.y1 + 1 + okraj) * naPx / DLAZDICE));
+      }
+      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) this.fronta.add(ty * sloupcu + tx);
+      this.prekreslit();
+    }
+    _vykreslitDlazdice() {
+      if (!this.fronta.size) return;
+      if (!this._poleJeskyne) this._poleJeskyne = poleVzdalenosti(this.mapa.jeskyne, this.w, this.h);
+      if (!this._poleVody) this._poleVody = poleVzdalenosti(this.mapa.voda, this.w, this.h);
+      const sloupcu = Math.ceil(this.podklad.width / DLAZDICE);
+      const c = this.podklad.getContext("2d");
+      const parametry = {
+        poleJeskyne: this._poleJeskyne,
+        poleVody: this._poleVody,
+        w: this.w,
+        h: this.h,
+        semeno: this.mapa.semeno,
+        mrizka: this.mapa.mrizka.typ,
+        kryti: this.kryti
+      };
+      const vyrez = this.vyrez();
+      const viditelna = (i) => {
+        const x = i % sloupcu * DLAZDICE / PX;
+        const y = Math.floor(i / sloupcu) * DLAZDICE / PX;
+        const s = DLAZDICE / PX;
+        return x + s >= vyrez.x0 && y + s >= vyrez.y0 && x <= vyrez.x1 && y <= vyrez.y1;
+      };
+      const poradi = [...this.fronta].sort((a, b) => viditelna(b) - viditelna(a));
+      const konec = performance.now() + ROZPOCET_MS;
+      for (const i of poradi) {
+        const x0 = i % sloupcu * DLAZDICE;
+        const y0 = Math.floor(i / sloupcu) * DLAZDICE;
+        const tw = Math.min(DLAZDICE, this.podklad.width - x0);
+        const th = Math.min(DLAZDICE, this.podklad.height - y0);
+        const obr = c.createImageData(tw, th);
+        vykreslitDlazdici(parametry, x0, y0, tw, th, obr.data);
+        c.putImageData(obr, x0, y0);
+        this.fronta.delete(i);
+        if (performance.now() > konec) break;
+      }
+      if (!this.fronta.size) this.priHotovemPodkladu?.();
+    }
+    /** Dokreslí celý podklad hned (export do PNG). */
+    dokoncitPodklad() {
+      while (this.fronta.size) this._vykreslitDlazdice();
+    }
+    /** Obrázek mapy pro DM: podklad a všechny pavučiny (skryté čárkovaně), bez mlhy. */
+    obrazekMapy() {
+      this.dokoncitPodklad();
+      const c = document.createElement("canvas");
+      c.width = this.podklad.width;
+      c.height = this.podklad.height;
+      const ctx = c.getContext("2d");
+      ctx.drawImage(this.podklad, 0, 0);
+      for (const { p, geo } of this._geometriePavucin()) kreslitPavucinu(ctx, geo, PX, { skryta: p.skryta });
+      return c;
+    }
+    _geometriePavucin() {
+      if (!this._pavuciny) {
+        this._pavuciny = this.mapa.pavuciny.map((p) => ({ p, geo: geometriePavuciny(p, this.mapa.jeskyne, this.w, this.h) }));
+      }
+      return this._pavuciny;
+    }
+    _krok() {
+      this._snimek = 0;
+      const ted = performance.now();
+      if (this.animace) {
+        const { od, cil, zacatek, delka } = this.animace;
+        const t = Math.min(1, (ted - zacatek) / delka);
+        const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+        this.zoom = od.zoom + (cil.zoom - od.zoom) * e;
+        this.posunX = od.posunX + (cil.posunX - od.posunX) * e;
+        this.posunY = od.posunY + (cil.posunY - od.posunY) * e;
+        if (t >= 1) this.animace = null;
+      }
+      if (this.mapa) this._vykreslitDlazdice();
+      this._kreslit(ted);
+      if (this.fronta.size || this.animace || this.prolnutiMlhy) this.prekreslit();
+    }
+    _kreslit(ted) {
+      const { ctx } = this;
+      const dpr = this._dpr;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = this.pozadi;
+      ctx.fillRect(0, 0, this.platno.width, this.platno.height);
+      if (!this.mapa) return;
+      ctx.setTransform(dpr * this.zoom, 0, 0, dpr * this.zoom, dpr * this.posunX, dpr * this.posunY);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = this.zoom < 1 ? "high" : "low";
+      ctx.drawImage(this.podklad, 0, 0);
+      for (const { p, geo } of this._geometriePavucin()) {
+        if (p.skryta && this.role !== "dm") continue;
+        kreslitPavucinu(ctx, geo, PX, { skryta: p.skryta });
+      }
+      const sirka = this.mapa.sirka * PX;
+      const vyska = this.mapa.vyska * PX;
+      if (this.role !== "dm" || this.ukazatMlhu) {
+        ctx.imageSmoothingQuality = "low";
+        const b = PX / JEMNOST * OKRAJ_MLHY;
+        ctx.drawImage(this.mlhaHladka, -b, -b, sirka + 2 * b, vyska + 2 * b);
+        if (this.prolnutiMlhy) {
+          const t = Math.min(1, (ted - this.prolnutiMlhy.zacatek) / this.prolnutiMlhy.delka);
+          ctx.globalAlpha = 1 - t;
+          ctx.drawImage(this.prolnutiMlhy.stare, -b, -b, sirka + 2 * b, vyska + 2 * b);
+          ctx.globalAlpha = 1;
+          if (t >= 1) this.prolnutiMlhy = null;
+        }
+      }
+      if (this.role === "dm") {
+        ctx.strokeStyle = "rgba(198, 161, 91, 0.35)";
+        ctx.lineWidth = 1 / this.zoom;
+        ctx.strokeRect(0, 0, sirka, vyska);
+      }
+      this.priKresleni?.(ctx, this);
+    }
+  };
+
+  // jeskyne/aplikace/admin.js
+  var NASTROJE = {
+    editor: [
+      { id: "jeskyne", nazev: "Jeskyně", klavesa: "B", ikona: "✎", tip: "Táhni a kresli jeskyni. Alt = guma." },
+      { id: "guma", nazev: "Guma", klavesa: "E", ikona: "⌫", tip: "Táhni a vracej skálu. Ostrůvky skály vzniknou gumou uvnitř místnosti." },
+      { id: "voda", nazev: "Voda", klavesa: "W", ikona: "≈", tip: "Táhni a kresli vodu. Alt = vysušit. Voda je vidět jen v jeskyni." },
+      { id: "pavucina", nazev: "Pavučina", klavesa: "S", ikona: "✳", tip: "Klikni: pavučina se přichytí ke stěnám. Alt + klik smaže nejbližší." },
+      { id: "posun", nazev: "Posun", klavesa: "H", ikona: "✥", tip: "Táhni a posouvej mapu (jinak pravé tlačítko nebo mezerník)." }
+    ],
+    hra: [
+      { id: "odkryt", nazev: "Odkrýt", klavesa: "B", ikona: "◐", tip: "Táhni a odkrývej hráčům. Alt = zakrýt." },
+      { id: "zakryt", nazev: "Zakrýt", klavesa: "E", ikona: "●", tip: "Táhni a zakrývej zpět." },
+      { id: "bod", nazev: "Z bodu", klavesa: "L", ikona: "✦", tip: "Klikni, kde družina stojí: odkryje se, co je odtud vidět, do dosahu světla. Za roh se nedohlédne." },
+      { id: "pavucina", nazev: "Pavučina", klavesa: "S", ikona: "✳", tip: "Klikni na skrytou pavučinu (čárkovaná) a hráči ji uvidí. Další klik ji zase skryje." },
+      { id: "posun", nazev: "Posun", klavesa: "H", ikona: "✥", tip: "Táhni a posouvej mapu." }
+    ]
+  };
+  var STETCE = /* @__PURE__ */ new Set(["jeskyne", "guma", "voda", "odkryt", "zakryt"]);
+  var MAX_KROKU_ZPET = 60;
+  var KLIC_NASTAVENI = "dnd-jeskyne:nastaveni";
+  var $ = (s) => document.querySelector(s);
+  var noveId = () => `m${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+  function spustitAdmina({ uloziste, vytvoritSpojeni }) {
+    const koren = $("#admin");
+    koren.hidden = false;
+    document.title = "Jeskyně — DM";
+    const pohled = new Pohled($("#platno"), { role: "dm", pozadi: "#161b26" });
+    const nastaveni = {
+      rezim: "editor",
+      nastroj: "jeskyne",
+      stetec: 2,
+      pavucina: 1.5,
+      skryte: false,
+      dosah: 40,
+      vyrez: "odkryte",
+      ukazatMlhu: false,
+      ...(() => {
+        try {
+          return JSON.parse(localStorage.getItem(KLIC_NASTAVENI) || "{}");
+        } catch {
+          return {};
+        }
+      })()
+    };
+    let mapa = null;
+    let idMapy = null;
+    let mujVyrez = null;
+    const souboryMap = /* @__PURE__ */ new Map();
+    const zpet = [];
+    const vpred = [];
+    const spojeni = vytvoritSpojeni({
+      priPripojeni: () => poslatStav(),
+      priZmeneStavu: (pripojeno) => {
+        $("#tl-hraci").classList.toggle("pripojeno", pripojeno);
+        $("#tl-hraci").title = pripojeno ? "Hráčská obrazovka je připojená" : "Otevřít hráčskou obrazovku (přetáhni ji na TV a stiskni F11)";
+      }
+    });
+    const zobrazeni = () => ({ vyrez: nastaveni.vyrez, muj: mujVyrez });
+    const poslatStav = () => mapa && spojeni.poslat({ typ: "stav", mapa: serializovat(mapa), zobrazeni: zobrazeni() });
+    let casStavu = 0;
+    let casMlhy = 0;
+    let posledniMlha = 0;
+    const naplanovatStav = () => {
+      clearTimeout(casStavu);
+      casStavu = setTimeout(poslatStav, 250);
+    };
+    const naplanovatMlhu = () => {
+      if (casMlhy) return;
+      const za = Math.max(0, 120 - (Date.now() - posledniMlha));
+      casMlhy = setTimeout(() => {
+        casMlhy = 0;
+        posledniMlha = Date.now();
+        spojeni.poslat({ typ: "mlha", mlha: rleZakodovat(mapa.mlha) });
+      }, za);
+    };
+    let casUlozeni = 0;
+    const ulozitHned = () => {
+      clearTimeout(casUlozeni);
+      casUlozeni = 0;
+      if (!mapa) return;
+      try {
+        uloziste.ulozit(idMapy, serializovat(mapa));
+        nastavitStavUlozeni("Uloženo v prohlížeči");
+      } catch (e) {
+        hlaska(e.message, "chyba");
+      }
+    };
+    const naplanovatUlozeni = () => {
+      nastavitStavUlozeni("Ukládám…");
+      clearTimeout(casUlozeni);
+      casUlozeni = setTimeout(ulozitHned, 700);
+    };
+    window.addEventListener("beforeunload", () => {
+      if (casUlozeni) ulozitHned();
+    });
+    const zmeneno = ({ mlha = false, mapa: zmenaMapy = false } = {}) => {
+      naplanovatUlozeni();
+      if (zmenaMapy) naplanovatStav();
+      else if (mlha) naplanovatMlhu();
+      obnovitTlacitka();
+    };
+    const snimek = (vrstva) => {
+      if (vrstva === "vse") return { vrstva, data: kopie(mapa) };
+      if (vrstva === "pavuciny") return { vrstva, data: mapa.pavuciny.map((p) => ({ ...p })) };
+      return { vrstva, data: mapa[vrstva].slice() };
+    };
+    const zapamatovat = (vrstva) => {
+      zpet.push(snimek(vrstva));
+      if (zpet.length > MAX_KROKU_ZPET) zpet.shift();
+      vpred.length = 0;
+    };
+    const obnovit = (s) => {
+      if (s.vrstva === "vse") {
+        mapa = s.data;
+        pohled.nastavitMapu(mapa);
+        obnovitPanel();
+      } else {
+        mapa[s.vrstva] = s.data;
+        if (s.vrstva === "jeskyne") pohled.zmenaJeskyne(null);
+        else if (s.vrstva === "voda") pohled.zmenaVody(null);
+        else if (s.vrstva === "mlha") pohled.zmenaMlhy();
+        else pohled.zmenaPavucin();
+      }
+      zmeneno(s.vrstva === "mlha" ? { mlha: true } : { mapa: true });
+    };
+    const vratit = () => {
+      const s = zpet.pop();
+      if (!s) return;
+      vpred.push(snimek(s.vrstva));
+      obnovit(s);
+    };
+    const zopakovat = () => {
+      const s = vpred.pop();
+      if (!s) return;
+      zpet.push(snimek(s.vrstva));
+      obnovit(s);
+    };
+    const otevritMapu = (novaData, id) => {
+      mapa = novaData;
+      idMapy = id;
+      zpet.length = 0;
+      vpred.length = 0;
+      mujVyrez = null;
+      uloziste.nastavitPosledni(id);
+      pohled.nastavitMapu(mapa);
+      pohled.vejitSe({ x0: 0, y0: 0, x1: mapa.sirka, y1: mapa.vyska }, { okraj: 0.04, animace: false });
+      obnovitPanel();
+      poslatStav();
+    };
+    const zalozitMapu = (parametry) => {
+      if (casUlozeni) ulozitHned();
+      const id = noveId();
+      otevritMapu(novaMapa(parametry), id);
+      ulozitHned();
+    };
+    const nastrojeRezimu = () => NASTROJE[nastaveni.rezim];
+    const nastroj = () => nastrojeRezimu().find((n) => n.id === nastaveni.nastroj) || nastrojeRezimu()[0];
+    const ulozitNastaveni = () => localStorage.setItem(KLIC_NASTAVENI, JSON.stringify(nastaveni));
+    const vybratNastroj = (id) => {
+      if (!nastrojeRezimu().some((n) => n.id === id)) return;
+      nastaveni.nastroj = id;
+      ulozitNastaveni();
+      obnovitNastroje();
+    };
+    const prepnoutRezim = (rezim) => {
+      nastaveni.rezim = rezim;
+      if (!nastrojeRezimu().some((n) => n.id === nastaveni.nastroj)) nastaveni.nastroj = nastrojeRezimu()[0].id;
+      ulozitNastaveni();
+      obnovitNastroje();
+      obnovitPanel();
+      pohled.prekreslit();
+    };
+    const platno = $("#platno");
+    let kurzor = null;
+    let tah = null;
+    let posun = null;
+    let mezernik = false;
+    let alt = false;
+    const poMysi = (e) => {
+      const r = platno.getBoundingClientRect();
+      return { sx: e.clientX - r.left, sy: e.clientY - r.top };
+    };
+    const stetecTahu = (id, inverze) => {
+      const vrstvy = {
+        jeskyne: ["jeskyne", 1],
+        guma: ["jeskyne", 0],
+        voda: ["voda", 1],
+        odkryt: ["mlha", 1],
+        zakryt: ["mlha", 0]
+      };
+      const [vrstva, hodnota] = vrstvy[id];
+      return { vrstva, hodnota: inverze ? 1 - hodnota : hodnota };
+    };
+    const promitnout = (vrstva, obd) => {
+      if (!obd) return;
+      if (vrstva === "jeskyne") pohled.zmenaJeskyne(obd);
+      else if (vrstva === "voda") pohled.zmenaVody(obd);
+      else pohled.zmenaMlhy();
+      zmeneno(vrstva === "mlha" ? { mlha: true } : { mapa: true });
+    };
+    const nejblizsiPavucina = (x, y) => {
+      let nej = -1;
+      let vzd = Infinity;
+      mapa.pavuciny.forEach((p, i) => {
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d < Math.max(0.6, p.r) && d < vzd) {
+          vzd = d;
+          nej = i;
+        }
+      });
+      return nej;
+    };
+    platno.addEventListener("contextmenu", (e) => e.preventDefault());
+    platno.addEventListener("pointerdown", (e) => {
+      if (!mapa) return;
+      platno.setPointerCapture(e.pointerId);
+      const { sx, sy } = poMysi(e);
+      if (e.button === 1 || e.button === 2 || mezernik || nastaveni.nastroj === "posun") {
+        posun = { sx, sy };
+        platno.classList.add("posouvam");
+        return;
+      }
+      if (e.button !== 0) return;
+      const m = pohled.obrazovkaNaMapu(sx, sy);
+      const { w, h } = rozmeryJemne(mapa);
+      const id = nastaveni.nastroj;
+      if (STETCE.has(id)) {
+        const { vrstva, hodnota } = stetecTahu(id, e.altKey);
+        zapamatovat(vrstva);
+        const r = nastaveni.stetec / 2 * JEMNOST;
+        tah = { vrstva, hodnota, x: m.x * JEMNOST, y: m.y * JEMNOST, r };
+        promitnout(vrstva, malovatKruh(mapa[vrstva], w, h, tah.x, tah.y, r, hodnota));
+      } else if (id === "bod") {
+        zapamatovat("mlha");
+        const dosah = nastaveni.dosah > 0 ? nastaveni.dosah / STOPY_NA_POLICKO * JEMNOST : Infinity;
+        const obd = odkrytZBodu(mapa.jeskyne, mapa.mlha, w, h, m.x * JEMNOST, m.y * JEMNOST, dosah);
+        if (obd) promitnout("mlha", obd);
+        else {
+          zpet.pop();
+          hlaska("Odtud už není nic nového vidět.");
+        }
+      } else if (id === "pavucina") {
+        const i = nejblizsiPavucina(m.x, m.y);
+        if (nastaveni.rezim === "hra") {
+          if (i < 0) return hlaska("Tady žádná pavučina není.");
+          zapamatovat("pavuciny");
+          mapa.pavuciny[i].skryta = !mapa.pavuciny[i].skryta;
+          hlaska(mapa.pavuciny[i].skryta ? "Pavučina je zase skrytá." : "Hráči pavučinu vidí.");
+        } else if (e.altKey) {
+          if (i < 0) return;
+          zapamatovat("pavuciny");
+          mapa.pavuciny.splice(i, 1);
+        } else {
+          const bx = Math.floor(m.x * JEMNOST);
+          const by = Math.floor(m.y * JEMNOST);
+          if (bx < 0 || by < 0 || bx >= w || by >= h || mapa.jeskyne[by * w + bx] !== 1) return hlaska("Pavučina musí být v jeskyni.");
+          zapamatovat("pavuciny");
+          mapa.pavuciny.push({ x: m.x, y: m.y, r: nastaveni.pavucina, semeno: noveSemeno(), skryta: nastaveni.skryte });
+        }
+        pohled.zmenaPavucin();
+        zmeneno({ mapa: true });
+      }
+    });
+    platno.addEventListener("pointermove", (e) => {
+      const { sx, sy } = poMysi(e);
+      alt = e.altKey;
+      if (posun) {
+        pohled.posunout(sx - posun.sx, sy - posun.sy);
+        posun = { sx, sy };
+        return;
+      }
+      if (!mapa) return;
+      kurzor = pohled.obrazovkaNaMapu(sx, sy);
+      $("#poloha").textContent = `${Math.floor(kurzor.x)}, ${Math.floor(kurzor.y)}`;
+      if (tah) {
+        const { w, h } = rozmeryJemne(mapa);
+        const x = kurzor.x * JEMNOST;
+        const y = kurzor.y * JEMNOST;
+        promitnout(tah.vrstva, malovatTah(mapa[tah.vrstva], w, h, tah.x, tah.y, x, y, tah.r, tah.hodnota));
+        tah.x = x;
+        tah.y = y;
+      }
+      pohled.prekreslit();
+    });
+    const konecTahu = () => {
+      if (tah) {
+        tah = null;
+        naplanovatStav();
+      }
+      posun = null;
+      platno.classList.remove("posouvam");
+    };
+    platno.addEventListener("pointerup", konecTahu);
+    platno.addEventListener("pointercancel", konecTahu);
+    platno.addEventListener("pointerleave", () => {
+      kurzor = null;
+      pohled.prekreslit();
+    });
+    platno.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const { sx, sy } = poMysi(e);
+      pohled.priblizit(Math.exp(-e.deltaY * 15e-4), sx, sy);
+      obnovitZoom();
+    }, { passive: false });
+    pohled.priKresleni = (ctx, p) => {
+      if (nastaveni.rezim === "hra" && nastaveni.vyrez === "muj" && mujVyrez) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(125, 190, 147, 0.8)";
+        ctx.setLineDash([8 / p.zoom, 6 / p.zoom]);
+        ctx.lineWidth = 2 / p.zoom;
+        ctx.strokeRect(mujVyrez.x0 * PX, mujVyrez.y0 * PX, (mujVyrez.x1 - mujVyrez.x0) * PX, (mujVyrez.y1 - mujVyrez.y0) * PX);
+        ctx.restore();
+      }
+      if (!kurzor || posun) return;
+      const id = nastaveni.nastroj;
+      let r = 0;
+      if (STETCE.has(id)) r = nastaveni.stetec / 2;
+      else if (id === "bod") r = nastaveni.dosah > 0 ? nastaveni.dosah / STOPY_NA_POLICKO : 0;
+      else if (id === "pavucina" && nastaveni.rezim === "editor") r = nastaveni.pavucina;
+      ctx.save();
+      const smaze = (id === "guma" || id === "zakryt") !== alt;
+      ctx.strokeStyle = smaze ? "rgba(212, 106, 94, 0.95)" : "rgba(236, 228, 211, 0.9)";
+      ctx.lineWidth = 1.5 / p.zoom;
+      if (r > 0) {
+        ctx.beginPath();
+        ctx.arc(kurzor.x * PX, kurzor.y * PX, r * PX, 0, Math.PI * 2);
+        if (id === "bod") ctx.setLineDash([6 / p.zoom, 5 / p.zoom]);
+        ctx.stroke();
+      }
+      if (id === "bod" || id === "pavucina") {
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.beginPath();
+        ctx.arc(kurzor.x * PX, kurzor.y * PX, 3 / p.zoom, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    const vPoli = (e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== "range" && e.target.type !== "checkbox" && e.target.type !== "radio";
+    window.addEventListener("keydown", (e) => {
+      alt = e.altKey;
+      if (e.key === "Alt") {
+        e.preventDefault();
+        pohled.prekreslit();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        ulozitDoSouboru();
+        return;
+      }
+      if (vPoli(e) || document.querySelector("dialog[open]")) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        e.shiftKey ? zopakovat() : vratit();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        zopakovat();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey) return;
+      if (e.key === " ") {
+        mezernik = true;
+        platno.classList.add("muzu-posouvat");
+        e.preventDefault();
+        return;
+      }
+      if (e.key === "[" || e.key === "]") {
+        const krok = nastaveni.stetec >= 4 ? 1 : 0.5;
+        nastaveni.stetec = Math.min(12, Math.max(0.5, nastaveni.stetec + (e.key === "]" ? krok : -krok)));
+        ulozitNastaveni();
+        obnovitPanel();
+        pohled.prekreslit();
+        return;
+      }
+      if (e.key === "0") {
+        pohled.vejitSe({ x0: 0, y0: 0, x1: mapa.sirka, y1: mapa.vyska }, { okraj: 0.04 });
+        obnovitZoom();
+        return;
+      }
+      if (e.key.toLowerCase() === "m") {
+        prepnoutRezim(nastaveni.rezim === "editor" ? "hra" : "editor");
+        return;
+      }
+      const n = nastrojeRezimu().find((x) => x.klavesa.toLowerCase() === e.key.toLowerCase());
+      if (n) vybratNastroj(n.id);
+    });
+    window.addEventListener("keyup", (e) => {
+      alt = e.altKey;
+      if (e.key === " ") {
+        mezernik = false;
+        platno.classList.remove("muzu-posouvat");
+      }
+      pohled.prekreslit();
+    });
+    window.addEventListener("blur", () => {
+      mezernik = false;
+      alt = false;
+    });
+    const obnovitNastroje = () => {
+      const nav = $("#nastroje");
+      nav.replaceChildren(...nastrojeRezimu().map((n) => {
+        const b = document.createElement("button");
+        b.className = "nastroj" + (n.id === nastaveni.nastroj ? " aktivni" : "");
+        b.innerHTML = `<span class="ikona">${n.ikona}</span><span>${n.nazev}</span><kbd>${n.klavesa}</kbd>`;
+        b.title = `${n.nazev} (${n.klavesa}): ${n.tip}`;
+        b.onclick = () => vybratNastroj(n.id);
+        return b;
+      }));
+      document.querySelectorAll(".prepinac [data-rezim]").forEach((b) => b.classList.toggle("aktivni", b.dataset.rezim === nastaveni.rezim));
+      koren.dataset.rezim = nastaveni.rezim;
+      $("#tip").textContent = nastroj().tip;
+      platno.dataset.nastroj = nastaveni.nastroj;
+      document.querySelector('[data-pro="stetec"]').hidden = !STETCE.has(nastaveni.nastroj);
+    };
+    const obnovitZoom = () => {
+      $("#zoom").textContent = `${Math.round(pohled.zoom * 100)} %`;
+    };
+    const obnovitTlacitka = () => {
+      $("#tl-zpet").disabled = !zpet.length;
+      $("#tl-vpred").disabled = !vpred.length;
+    };
+    const nastavitStavUlozeni = (text) => {
+      $("#ulozeni").textContent = text;
+    };
+    const obnovitPanel = () => {
+      if (!mapa) return;
+      $("#nazev").value = mapa.nazev;
+      $("#stetec").value = nastaveni.stetec;
+      $("#stetec-hodnota").textContent = `${String(nastaveni.stetec).replace(".", ",")} pol. (${nastaveni.stetec * STOPY_NA_POLICKO} ft)`;
+      $("#pavucina").value = nastaveni.pavucina;
+      $("#pavucina-hodnota").textContent = `${String(nastaveni.pavucina).replace(".", ",")} pol.`;
+      $("#skryte").checked = nastaveni.skryte;
+      document.querySelectorAll('[name="mrizka"]').forEach((r) => {
+        r.checked = r.value === mapa.mrizka.typ;
+      });
+      $("#kryti-dm").value = mapa.mrizka.dm;
+      $("#kryti-dm-hodnota").textContent = `${mapa.mrizka.dm} %`;
+      $("#kryti-hraci").value = mapa.mrizka.hraci;
+      $("#kryti-hraci-hodnota").textContent = `${mapa.mrizka.hraci} %`;
+      $("#rozmer").textContent = `${mapa.sirka} × ${mapa.vyska} políček (${mapa.sirka * STOPY_NA_POLICKO} × ${mapa.vyska * STOPY_NA_POLICKO} ft)`;
+      $("#dosah").value = String(nastaveni.dosah);
+      document.querySelectorAll('[name="vyrez"]').forEach((r) => {
+        r.checked = r.value === nastaveni.vyrez;
+      });
+      $("#poslat-vyrez").hidden = nastaveni.vyrez !== "muj";
+      $("#ukazat-mlhu").checked = nastaveni.ukazatMlhu;
+      pohled.ukazatMlhu = nastaveni.ukazatMlhu || nastaveni.rezim === "hra";
+      obnovitTlacitka();
+      obnovitZoom();
+    };
+    $("#nazev").addEventListener("change", (e) => {
+      mapa.nazev = e.target.value.trim() || "Bez názvu";
+      e.target.value = mapa.nazev;
+      zmeneno({ mapa: true });
+    });
+    $("#nazev").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") e.target.blur();
+    });
+    document.querySelectorAll(".prepinac [data-rezim]").forEach((b) => {
+      b.onclick = () => prepnoutRezim(b.dataset.rezim);
+    });
+    $("#tl-zpet").onclick = vratit;
+    $("#tl-vpred").onclick = zopakovat;
+    $("#tl-hraci").onclick = () => {
+      try {
+        spojeni.otevritHrace();
+      } catch (e) {
+        hlaska(e.message, "chyba");
+      }
+    };
+    $("#tl-soubor").onclick = () => ulozitDoSouboru();
+    $("#tl-vejit").onclick = () => {
+      pohled.vejitSe({ x0: 0, y0: 0, x1: mapa.sirka, y1: mapa.vyska }, { okraj: 0.04 });
+      setTimeout(obnovitZoom, 750);
+    };
+    $("#stetec").addEventListener("input", (e) => {
+      nastaveni.stetec = Number(e.target.value);
+      ulozitNastaveni();
+      obnovitPanel();
+    });
+    $("#pavucina").addEventListener("input", (e) => {
+      nastaveni.pavucina = Number(e.target.value);
+      ulozitNastaveni();
+      obnovitPanel();
+    });
+    $("#skryte").addEventListener("change", (e) => {
+      nastaveni.skryte = e.target.checked;
+      ulozitNastaveni();
+    });
+    let mrizkaPred = null;
+    const zmenaMrizky = (fn, okamzite) => {
+      if (!mrizkaPred) {
+        mrizkaPred = true;
+        zapamatovat("vse");
+      }
+      fn();
+      obnovitPanel();
+      clearTimeout(zmenaMrizky.cas);
+      zmenaMrizky.cas = setTimeout(() => {
+        pohled.prekreslitVse();
+        mrizkaPred = null;
+      }, okamzite ? 0 : 120);
+      zmeneno({ mapa: true });
+    };
+    document.querySelectorAll('[name="mrizka"]').forEach((r) => r.addEventListener("change", () => zmenaMrizky(() => {
+      mapa.mrizka.typ = r.value;
+    }, true)));
+    $("#kryti-dm").addEventListener("input", (e) => zmenaMrizky(() => {
+      mapa.mrizka.dm = Number(e.target.value);
+    }));
+    $("#kryti-hraci").addEventListener("input", (e) => {
+      mapa.mrizka.hraci = Number(e.target.value);
+      obnovitPanel();
+      zmeneno({ mapa: true });
+    });
+    $("#dosah").addEventListener("change", (e) => {
+      nastaveni.dosah = Number(e.target.value);
+      ulozitNastaveni();
+      pohled.prekreslit();
+    });
+    document.querySelectorAll('[name="vyrez"]').forEach((r) => r.addEventListener("change", () => {
+      nastaveni.vyrez = r.value;
+      if (r.value === "muj" && !mujVyrez) mujVyrez = pohled.vyrez();
+      ulozitNastaveni();
+      obnovitPanel();
+      pohled.prekreslit();
+      spojeni.poslat({ typ: "zobrazeni", zobrazeni: zobrazeni() });
+    }));
+    $("#poslat-vyrez").onclick = () => {
+      mujVyrez = pohled.vyrez();
+      spojeni.poslat({ typ: "zobrazeni", zobrazeni: zobrazeni() });
+      pohled.prekreslit();
+      hlaska("Hráči teď vidí tvůj výřez.");
+    };
+    $("#ukazat-mlhu").addEventListener("change", (e) => {
+      nastaveni.ukazatMlhu = e.target.checked;
+      ulozitNastaveni();
+      obnovitPanel();
+      pohled.prekreslit();
+    });
+    $("#odkryt-vse").onclick = () => {
+      zapamatovat("mlha");
+      mapa.mlha.fill(1);
+      pohled.zmenaMlhy();
+      zmeneno({ mlha: true });
+    };
+    $("#zakryt-vse").onclick = () => {
+      if (!confirm("Zakrýt hráčům celou mapu? (Jde vrátit přes Zpět.)")) return;
+      zapamatovat("mlha");
+      mapa.mlha.fill(0);
+      pohled.zmenaMlhy();
+      zmeneno({ mlha: true });
+    };
+    $("#export-png").onclick = () => {
+      pohled.obrazekMapy().toBlob((blob) => uloziste.stahnout(blob, `${mapa.nazev}.png`), "image/png");
+    };
+    const ulozitDoSouboru = async () => {
+      try {
+        const soubor = await uloziste.ulozitDoSouboru(serializovat(mapa), mapa.nazev, souboryMap.get(idMapy));
+        if (soubor) {
+          souboryMap.set(idMapy, soubor);
+          hlaska(`Uloženo do souboru ${soubor.name}`);
+        } else hlaska("Soubor mapy je ve Stažených souborech.");
+      } catch (e) {
+        hlaska(e.message, "chyba");
+      }
+    };
+    const dlgMapy = $("#dlg-mapy");
+    const vykreslitSeznamMap = () => {
+      const seznam = uloziste.seznam();
+      const tbody = $("#seznam-map");
+      tbody.replaceChildren();
+      if (!seznam.length) {
+        tbody.innerHTML = '<tr><td colspan="4" class="tlumene">Zatím žádné mapy.</td></tr>';
+        return;
+      }
+      for (const m of seznam) {
+        const tr = document.createElement("tr");
+        if (m.id === idMapy) tr.className = "aktualni";
+        const datum = m.upraveno ? new Date(m.upraveno).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+        tr.innerHTML = `<td class="jmeno"></td><td>${m.sirka} × ${m.vyska}</td><td class="tlumene">${datum}</td><td class="akce"></td>`;
+        tr.querySelector(".jmeno").textContent = m.nazev + (m.id === idMapy ? " (otevřená)" : "");
+        const akce = tr.querySelector(".akce");
+        const tl = (text, fn, trida = "") => {
+          const b = document.createElement("button");
+          b.textContent = text;
+          b.className = trida;
+          b.onclick = fn;
+          akce.append(b);
+        };
+        tl("Otevřít", () => {
+          if (casUlozeni) ulozitHned();
+          try {
+            otevritMapu(nacist(uloziste.nacist(m.id)), m.id);
+            dlgMapy.close();
+          } catch (e) {
+            hlaska(e.message, "chyba");
+          }
+        });
+        tl("Duplikovat", () => {
+          if (casUlozeni) ulozitHned();
+          const data2 = uloziste.nacist(m.id);
+          uloziste.ulozit(noveId(), { ...data2, nazev: `${data2.nazev} (kopie)` });
+          vykreslitSeznamMap();
+        });
+        tl("Smazat", () => {
+          if (m.id === idMapy) return hlaska("Otevřenou mapu smazat nejde. Otevři nejdřív jinou.", "chyba");
+          if (!confirm(`Smazat mapu „${m.nazev}“ z prohlížeče? Soubory na disku zůstanou.`)) return;
+          uloziste.smazat(m.id);
+          vykreslitSeznamMap();
+        }, "nebezpecne");
+        tbody.append(tr);
+      }
+    };
+    $("#tl-mapy").onclick = () => {
+      if (casUlozeni) ulozitHned();
+      vykreslitSeznamMap();
+      dlgMapy.showModal();
+    };
+    $("#mapy-nova").onclick = () => {
+      dlgMapy.close();
+      $("#dlg-nova").showModal();
+    };
+    $("#mapy-soubor").onclick = async () => {
+      try {
+        const vysledek = await uloziste.otevritSoubor();
+        if (!vysledek) return;
+        const nova = nacist(vysledek.data);
+        if (casUlozeni) ulozitHned();
+        const id = noveId();
+        otevritMapu(nova, id);
+        if (vysledek.soubor) souboryMap.set(id, vysledek.soubor);
+        ulozitHned();
+        dlgMapy.close();
+        hlaska(`Mapa „${nova.nazev}“ je otevřená.`);
+      } catch (e) {
+        hlaska(e.message, "chyba");
+      }
+    };
+    document.querySelectorAll("dialog [data-zavrit]").forEach((b) => {
+      b.onclick = () => b.closest("dialog").close();
+    });
+    $("#form-nova").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      zalozitMapu({ nazev: f.get("nazev"), sirka: f.get("sirka"), vyska: f.get("vyska"), mrizka: f.get("mrizka") });
+      $("#dlg-nova").close();
+    });
+    $("#tl-velikost").onclick = () => {
+      $("#vel-sirka").value = mapa.sirka;
+      $("#vel-vyska").value = mapa.vyska;
+      $("#dlg-velikost").showModal();
+    };
+    $("#form-velikost").addEventListener("submit", (e) => {
+      e.preventDefault();
+      zapamatovat("vse");
+      mapa = zmenitVelikost(mapa, $("#vel-sirka").value, $("#vel-vyska").value);
+      pohled.nastavitMapu(mapa);
+      obnovitPanel();
+      zmeneno({ mapa: true });
+      $("#dlg-velikost").close();
+    });
+    let casHlasky = 0;
+    function hlaska(text, typ = "info") {
+      const el = $("#hlaska");
+      el.textContent = text;
+      el.className = `hlaska viditelna ${typ}`;
+      clearTimeout(casHlasky);
+      casHlasky = setTimeout(() => {
+        el.className = "hlaska";
+      }, typ === "chyba" ? 6e3 : 2500);
+    }
+    obnovitNastroje();
+    const posledni = uloziste.posledni();
+    const data = posledni && uloziste.nacist(posledni);
+    if (data) {
+      try {
+        otevritMapu(nacist(data), posledni);
+      } catch (e) {
+        hlaska(e.message, "chyba");
+        zalozitMapu({});
+      }
+    } else {
+      zalozitMapu({ nazev: "Moje první jeskyně" });
+      hlaska("Vyber štětec Jeskyně a táhni myší po plátně.");
+    }
+  }
+
+  // jeskyne/aplikace/hraci.js
+  var $2 = (s) => document.querySelector(s);
+  function spustitHrace({ vytvoritSpojeni }) {
+    $2("#hraci").hidden = false;
+    document.title = "Jeskyně — hráči";
+    const pohled = new Pohled($2("#platno-hraci"), { role: "hraci", pozadi: "#07080c" });
+    let mapa = null;
+    let zobrazeni = { vyrez: "odkryte", muj: null };
+    let posledniCil = "";
+    const aplikovatVyrez = ({ animace = true } = {}) => {
+      if (!mapa) return;
+      let cil = null;
+      if (zobrazeni.vyrez === "cela") cil = { x0: 0, y0: 0, x1: mapa.sirka, y1: mapa.vyska };
+      else if (zobrazeni.vyrez === "muj" && zobrazeni.muj) cil = zobrazeni.muj;
+      else {
+        const { w, h } = rozmeryJemne(mapa);
+        const obd = obdelnikOdkryteho(mapa.mlha, w, h);
+        if (!obd) return;
+        cil = { x0: obd.x0 / JEMNOST - 1, y0: obd.y0 / JEMNOST - 1, x1: (obd.x1 + 1) / JEMNOST + 1, y1: (obd.y1 + 1) / JEMNOST + 1 };
+      }
+      const klic = JSON.stringify(cil);
+      if (klic === posledniCil) return;
+      posledniCil = klic;
+      pohled.vejitSe(cil, { okraj: zobrazeni.vyrez === "muj" ? 0 : 0.04, animace });
+    };
+    const cekam = (text) => {
+      $2("#cekam").hidden = !text;
+      if (text) $2("#cekam-text").textContent = text;
+    };
+    vytvoritSpojeni({
+      maStav: () => !!mapa,
+      priZprave: (z) => {
+        try {
+          if (z.typ === "stav") {
+            const prvni = !mapa;
+            mapa = nacist(z.mapa);
+            zobrazeni = z.zobrazeni || zobrazeni;
+            pohled.nastavitMapu(mapa, { vejitSe: prvni });
+            if (prvni) posledniCil = "";
+            aplikovatVyrez({ animace: !prvni });
+            cekam(null);
+          } else if (z.typ === "mlha" && mapa) {
+            mapa.mlha = rleDekodovat(z.mlha, mapa.mlha.length);
+            pohled.zmenaMlhy();
+            aplikovatVyrez();
+          } else if (z.typ === "zobrazeni" && mapa) {
+            zobrazeni = z.zobrazeni;
+            aplikovatVyrez();
+          }
+        } catch (e) {
+          cekam(`Chyba: ${e.message}`);
+        }
+      }
+    });
+    if (!window.opener) cekam("Tohle je hráčská obrazovka. Otevři ji tlačítkem Hráčská obrazovka v okně DM.");
+    window.addEventListener("resize", () => {
+      posledniCil = "";
+      setTimeout(() => aplikovatVyrez({ animace: false }), 50);
+    });
+    $2("#hraci").addEventListener("dblclick", () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen?.();
+    });
+    let casKurzoru = 0;
+    window.addEventListener("mousemove", () => {
+      document.body.classList.remove("bez-kurzoru");
+      clearTimeout(casKurzoru);
+      casKurzoru = setTimeout(() => document.body.classList.add("bez-kurzoru"), 2e3);
+    });
+  }
+
+  // jeskyne/okno/uloziste.js
+  var PREFIX = "dnd-jeskyne:";
+  var KLIC_SEZNAMU = `${PREFIX}seznam`;
+  var KLIC_POSLEDNI = `${PREFIX}posledni`;
+  var cist = (klic) => {
+    try {
+      return JSON.parse(localStorage.getItem(klic) || "null");
+    } catch {
+      return null;
+    }
+  };
+  function vytvoritUloziste() {
+    const seznam = () => (cist(KLIC_SEZNAMU) || []).sort((a, b) => String(b.upraveno).localeCompare(String(a.upraveno)));
+    return {
+      druh: "prohlizec",
+      seznam,
+      nacist(id) {
+        return cist(`${PREFIX}mapa:${id}`);
+      },
+      /** Uloží mapu do prohlížeče. Vyhodí Error, když je úložiště plné. */
+      ulozit(id, data) {
+        const upraveno = (/* @__PURE__ */ new Date()).toISOString();
+        try {
+          localStorage.setItem(`${PREFIX}mapa:${id}`, JSON.stringify({ ...data, upraveno }));
+        } catch {
+          throw new Error("Úložiště prohlížeče je plné. Ulož mapu do souboru a smaž staré mapy.");
+        }
+        const s = seznam().filter((m) => m.id !== id);
+        s.push({ id, nazev: data.nazev, sirka: data.sirka, vyska: data.vyska, upraveno });
+        localStorage.setItem(KLIC_SEZNAMU, JSON.stringify(s));
+      },
+      smazat(id) {
+        localStorage.removeItem(`${PREFIX}mapa:${id}`);
+        localStorage.setItem(KLIC_SEZNAMU, JSON.stringify(seznam().filter((m) => m.id !== id)));
+      },
+      posledni: () => localStorage.getItem(KLIC_POSLEDNI),
+      nastavitPosledni: (id) => localStorage.setItem(KLIC_POSLEDNI, id),
+      /**
+       * Uloží do souboru. Chrome a Edge se poprvé zeptají, kam; s vráceným `soubor` pak ukládají
+       * do stejného souboru bez ptaní. Jinde se soubor stáhne. Vrací soubor nebo null.
+       */
+      async ulozitDoSouboru(data, nazev, soubor = null) {
+        const text = JSON.stringify(data, null, 1);
+        if (window.showSaveFilePicker) {
+          try {
+            soubor = soubor || await window.showSaveFilePicker({
+              suggestedName: `${nazev}.jeskyne.json`,
+              types: [{ description: "Mapa jeskyně", accept: { "application/json": [".json"] } }]
+            });
+            const zapis = await soubor.createWritable();
+            await zapis.write(text);
+            await zapis.close();
+            return soubor;
+          } catch (e) {
+            if (e?.name === "AbortError") return soubor;
+            if (soubor) throw new Error(`Soubor se nepodařilo uložit: ${e.message}`);
+          }
+        }
+        stahnout(new Blob([text], { type: "application/json" }), `${nazev}.jeskyne.json`);
+        return null;
+      },
+      /** Otevře soubor mapy. Vrací { data, soubor } nebo null (zrušeno). */
+      async otevritSoubor() {
+        if (window.showOpenFilePicker) {
+          try {
+            const [soubor] = await window.showOpenFilePicker({ types: [{ description: "Mapa jeskyně", accept: { "application/json": [".json"] } }] });
+            return { data: JSON.parse(await (await soubor.getFile()).text()), soubor };
+          } catch (e) {
+            if (e?.name === "AbortError") return null;
+            if (e instanceof SyntaxError) throw new Error("Soubor není platný JSON.");
+          }
+        }
+        return new Promise((hotovo, chyba) => {
+          const vstup = document.createElement("input");
+          vstup.type = "file";
+          vstup.accept = ".json,application/json";
+          vstup.onchange = async () => {
+            const f = vstup.files?.[0];
+            if (!f) return hotovo(null);
+            try {
+              hotovo({ data: JSON.parse(await f.text()), soubor: null });
+            } catch {
+              chyba(new Error("Soubor není platný JSON."));
+            }
+          };
+          vstup.click();
+        });
+      },
+      stahnout
+    };
+  }
+  function stahnout(blob, nazev) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = nazev;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5e3);
+  }
+
+  // jeskyne/okno/spojeni.js
+  var ZNACKA = "dnd-jeskyne";
+  var JMENO_OKNA = "dnd-jeskyne-hraci";
+  var INTERVAL = 1500;
+  var TIMEOUT = 4500;
+  function spojeniAdmin({ priPripojeni, priZmeneStavu }) {
+    let okno = null;
+    let posledni = 0;
+    let pripojeno = false;
+    const nastavit = (stav) => {
+      if (stav === pripojeno) return;
+      pripojeno = stav;
+      priZmeneStavu?.(stav);
+    };
+    window.addEventListener("message", (e) => {
+      const z = e.data;
+      if (!z || z.znacka !== ZNACKA || !e.source) return;
+      if (z.typ !== "ahoj" && z.typ !== "ziju") return;
+      const nove = okno !== e.source;
+      okno = e.source;
+      posledni = Date.now();
+      nastavit(true);
+      if (nove || z.typ === "ahoj" || !z.maStav) priPripojeni?.();
+    });
+    setInterval(() => nastavit(!!okno && !okno.closed && Date.now() - posledni < TIMEOUT), 1e3);
+    return {
+      druh: "okna",
+      otevritHrace() {
+        if (okno && !okno.closed) {
+          okno.focus();
+          return;
+        }
+        const url = location.href.split("#")[0] + "#hraci";
+        const nove = window.open(url, JMENO_OKNA, "popup=yes,width=1280,height=760");
+        if (!nove) throw new Error("Prohlížeč zablokoval nové okno. Povol vyskakovací okna pro tuto stránku.");
+        okno = nove;
+      },
+      poslat(zprava) {
+        if (okno && !okno.closed) okno.postMessage({ znacka: ZNACKA, ...zprava }, "*");
+      },
+      get pripojeno() {
+        return pripojeno;
+      }
+    };
+  }
+  function spojeniHraci({ priZprave, maStav }) {
+    const admin = window.opener;
+    window.addEventListener("message", (e) => {
+      if (!admin || e.source !== admin) return;
+      const z = e.data;
+      if (z && z.znacka === ZNACKA) priZprave(z);
+    });
+    const hlasit = (typ) => {
+      try {
+        admin?.postMessage({ znacka: ZNACKA, typ, maStav: maStav() }, "*");
+      } catch {
+      }
+    };
+    hlasit("ahoj");
+    setInterval(() => hlasit("ziju"), INTERVAL);
+    return {
+      druh: "okna",
+      get maAdmina() {
+        return !!admin && !admin.closed;
+      }
+    };
+  }
+
+  // jeskyne/aplikace/start.js
+  if (location.hash === "#hraci") {
+    spustitHrace({ vytvoritSpojeni: spojeniHraci });
+  } else {
+    spustitAdmina({ uloziste: vytvoritUloziste(), vytvoritSpojeni: spojeniAdmin });
+  }
+})();
+</script>
+</body>
+</html>

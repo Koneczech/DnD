@@ -20,6 +20,7 @@ Podrobnosti mají svá místa a tady se neopakují: funkce Hubu jsou v `PREHLED.
 | **Kvalita kánonu** | Měření chyb v kartách, stránka Co opravit | toto repo, `hub/` | relace **Hub** | ◐ 61 % karet bez chyby (89 ze 145); sezení čekající na zápis už chybu nehlásí (⚠ bod 158) |
 | **Přepisový nástroj** | Nahrávka → přepis → scénář → podklad a kontrola důkazů | soukromé repo `Koneczech/DnD-prepis` (rozhodnutí 81), lokálně `Dokumenty\DnD\OBS\prepis\prepis-tool` | relace **Přepis** (Claude Code) | ✓ přepis, scénář a kontrola důkazů podle `prepis-kanon.md` § 7; ✓ tři stopy (role stop a ozvěny podle hlasu), kontrola výsledku po přepisu, slovenština pro Albu; ◐ opravy od Clauda u bloků zatím nejsou |
 | **Obsah kánonu** | Co ve světě platí: karty, hráčský kánon, zápisy sezení, rozhodnutí | toto repo, `kampan/` | **DM** schvaluje; zapisuje Hub (Návrh po sezení) nebo relace Hub na pokyn DM | ◐ sezení 3 chybí, 8× dořešit, 10 otevřených rozhodnutí |
+| **Jeskyně** | Kreslení jeskyní a mlha války (admin a hráčská obrazovka), zatím samostatně jako jeden HTML soubor, později modul Hubu | toto repo: zdroj `hub/jeskyne/`, aplikace `Apps/Jeskyne/jeskyne.html`, návod `reference/jeskyne.md` | relace **Hub** (projekt DnD Hub) | ◐ kreslení, voda, pavučiny, mřížka, hráčská obrazovka a odkrývání štětcem a z bodu (větev `jeskyne-1`); ✗ odkrývání po místnostech |
 | **Příprava příběhu** | Oblouky, příprava sezení podle Lazy DM | Claude projekt **Příběh**; výstup do `kampan/sezeni/sNN/priprava-sNN.md` | projekt **Příběh** | ◐ koncept sezení 4 (štola) jen mimo repo |
 
 Notion je archiv jen pro čtení. Kánon v něm nežije (rozhodnutí 1).
@@ -39,6 +40,7 @@ Příprava → hra u stolu → přepis a scénář → návrh a schválení → 
 
 | Větev | Co v ní je | Další krok |
 | --- | --- | --- |
+| `jeskyne-1` | Jeskyně, první verze: kreslení, voda, pavučiny, mřížka, mlha (štětec, z bodu), hráčská obrazovka, ukládání (⚠ body 159–162) | DM: vyzkoušet `Apps/Jeskyne/jeskyne.html` doma, sloučit PR |
 | `oddily-typu` | Prázdné doporučené oddíly typu doplněné do 76 karet (Co ví družina, Jak ho hrát, Příběh, Co tu najdou, DM…); text karet beze změny. Stojí na `balgur` | DM: sloučit PR #116, pak tento |
 
 ## Předávky (fronta)
@@ -51,6 +53,8 @@ Co jedna část potřebuje od jiné. Hotové položky se mažou, záznam zůstan
 | DM | – | Dokončit kontrolu scénáře sezení 3 (poslech), pak ho schválit | čeká |
 | Kánon | Příběh | 8× dořešit (`kampan/kanon/*` s `doresit: true`), 10 otevřených rozhodnutí; po zápisu sezení 3 i jeho otevřené nitky | čeká |
 | Uspořádání | Hub | Ukázat kouzla a podoby z `reference/srd-cz/` u Alby: List postavy → Spells (česky, anglický název v závorce, označit kouzla z listu) a podoby u Divoké podoby; vidí i družina na webu a telefonu | čeká |
+| DM | Jeskyně | Náčrt jedné skutečné jeskyně (i focený papír) na vyladění odkrývání po místnostech; potvrdit, že tmavé plochy na screenshotu z watabou jsou voda | čeká |
+| Jeskyně | Hub | Zapojit Jeskyni do Hubu: adaptéry úložiště (složka map mimo repo) a spojení (WebSocket `/api/zive`), hráčská obrazovka jako výstup pro OBS. Rozhraní v `reference/jeskyne.md` § Převod do Hubu | až DM řekne |
 | Hub | Hub | Úklid kánonu po skupinách podle Kvality kánonu (rozhodnutí 79), souběžně s ostatní prací | čeká |
 
 ## Doporučené pořadí
@@ -99,3 +103,4 @@ Jeden řádek na relaci: datum, relace, co se udělalo, kde to je.
 - 25. 11. 2026 · Přepis (Claude Code) · ochrana lokálního serveru (cizí stránky a adresy), pojistka pracovních dat (atomický zápis, záloha před novým přepisem), opravy u dvou mikrofonů, zvýraznění nejistých replik podle jistoty Whisperu, batch podle volné grafické paměti; změřeno a zamítnuto: ztlumení přeslechu, modely large-v3-turbo a BuzzASR/czech; slovenštinu teď přepisuje model kinit (vyhrál poslech naslepo 4 : 2) · `Koneczech/DnD-prepis` 666121c
 - 25. 11. 2026 · Přepis (Claude Code) · cílená kontrola pro kánon (repliky citované návrhem: modrý proužek, tlačítko Další citovaná; u sezení 3 125 z 1494 replik), jistota dopočítaná do sezení 4 a doplňovaná do starších scénářů, měřené hodnoty mimo config.json, smazáno 21,8 GB zdvojených nahrávek (data sezení 1 ukazují do Videí) · `Koneczech/DnD-prepis` d2a5119
 - 25. 11. 2026 · Přepis (Claude Code) · uvolnění pro kánon bez schválení celého scénáře: po kontrole citovaných replik nástroj zmrazí verzi `pro-kanon` a přepne návrh na finální; brána v reference/prepis-kanon.md upravena se souhlasem DM · `Koneczech/DnD-prepis` cae55a5
+- 18. 12. 2026 · Hub (Claude) · Jeskyně: samostatná aplikace na kreslení jeskyní a mlhu války (jeden HTML soubor bez Node), jádro připravené pro Hub, ⚠ body 159–162, návod `reference/jeskyne.md` · větev `jeskyne-1`

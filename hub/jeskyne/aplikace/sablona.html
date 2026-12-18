@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeskyně</title>
+<!-- Jeskyně: kreslení jeskyní a mlha války pro D&D. Sestaveno z hub/jeskyne/ (npm run jeskyne), neupravuj ručně. -->
+<style>
+/*STYL*/
+</style>
+</head>
+<body>
+
+<div id="admin" class="admin" hidden>
+  <header class="lista">
+    <button id="tl-mapy" class="tl" title="Moje mapy, nová mapa, otevřít ze souboru">☰ Mapy</button>
+    <input id="nazev" class="nazev" spellcheck="false" aria-label="Název mapy">
+    <div class="prepinac" title="Přepnout (M)">
+      <button data-rezim="editor">Editor</button><button data-rezim="hra">Hra</button>
+    </div>
+    <span class="mezera"></span>
+    <span id="ulozeni" class="tlumene"></span>
+    <button id="tl-zpet" class="tl ikonove" title="Zpět (Ctrl+Z)">↶</button>
+    <button id="tl-vpred" class="tl ikonove" title="Znovu (Ctrl+Y)">↷</button>
+    <button id="tl-soubor" class="tl" title="Uložit mapu do souboru .json (Ctrl+S)">Uložit do souboru</button>
+    <button id="tl-hraci" class="tl hraci"><span class="tecka"></span>Hráčská obrazovka</button>
+  </header>
+
+  <nav id="nastroje" class="nastroje" aria-label="Nástroje"></nav>
+
+  <main class="plocha">
+    <canvas id="platno"></canvas>
+    <div class="stavovy">
+      <span id="tip"></span>
+      <span class="mezera"></span>
+      <span>Políčko <b id="poloha">–</b></span>
+      <button id="tl-vejit" class="odkaz" title="Celá mapa (0)">Zoom <b id="zoom">100 %</b></button>
+    </div>
+  </main>
+
+  <aside class="panel">
+    <section data-pro="stetec">
+      <h2>Štětec</h2>
+      <label class="radek">Velikost <output id="stetec-hodnota"></output></label>
+      <input id="stetec" type="range" min="0.5" max="12" step="0.5">
+      <p class="napoveda">Klávesy [ a ] mění velikost.</p>
+    </section>
+
+    <section data-rezim="editor">
+      <h2>Pavučiny</h2>
+      <label class="radek">Velikost <output id="pavucina-hodnota"></output></label>
+      <input id="pavucina" type="range" min="0.75" max="3" step="0.25">
+      <label class="zaskrt"><input id="skryte" type="checkbox"> Nové pavučiny skryté před hráči</label>
+    </section>
+
+    <section data-rezim="editor">
+      <h2>Mřížka</h2>
+      <div class="volby">
+        <label><input type="radio" name="mrizka" value="ctverec"> Čtverce</label>
+        <label><input type="radio" name="mrizka" value="hex"> Šestiúhelníky</label>
+      </div>
+      <label class="radek">Viditelnost u mě <output id="kryti-dm-hodnota"></output></label>
+      <input id="kryti-dm" type="range" min="0" max="100" step="5">
+      <label class="radek">Viditelnost u hráčů <output id="kryti-hraci-hodnota"></output></label>
+      <input id="kryti-hraci" type="range" min="0" max="100" step="5">
+    </section>
+
+    <section data-rezim="editor">
+      <h2>Mapa</h2>
+      <p id="rozmer" class="tlumene"></p>
+      <div class="tlacitka">
+        <button id="tl-velikost" class="tl">Změnit velikost…</button>
+        <button id="export-png" class="tl" title="Celá mapa pro DM, bez mlhy">Export PNG</button>
+      </div>
+    </section>
+
+    <section data-rezim="hra">
+      <h2>Odkrytí z bodu</h2>
+      <label class="radek" for="dosah">Dosah světla</label>
+      <select id="dosah">
+        <option value="20">20 ft (svíčka)</option>
+        <option value="30">30 ft</option>
+        <option value="40">40 ft (pochodeň)</option>
+        <option value="60">60 ft (lucerna, vidění ve tmě)</option>
+        <option value="90">90 ft</option>
+        <option value="120">120 ft</option>
+        <option value="0">Neomezeně</option>
+      </select>
+    </section>
+
+    <section data-rezim="hra">
+      <h2>Výřez u hráčů</h2>
+      <div class="volby svisle">
+        <label><input type="radio" name="vyrez" value="odkryte"> Podle odkrytého</label>
+        <label><input type="radio" name="vyrez" value="cela"> Celá mapa</label>
+        <label><input type="radio" name="vyrez" value="muj"> Můj výřez</label>
+      </div>
+      <button id="poslat-vyrez" class="tl plne" hidden>Poslat, co teď vidím</button>
+    </section>
+
+    <section data-rezim="hra">
+      <h2>Mlha</h2>
+      <div class="tlacitka">
+        <button id="odkryt-vse" class="tl">Odkrýt vše</button>
+        <button id="zakryt-vse" class="tl">Zakrýt vše</button>
+      </div>
+    </section>
+
+    <section data-rezim="editor">
+      <h2>Mlha</h2>
+      <label class="zaskrt"><input id="ukazat-mlhu" type="checkbox"> Ukázat mlhu i v Editoru</label>
+    </section>
+
+    <section class="napoveda-sekce">
+      <h2>Ovládání</h2>
+      <p class="napoveda">Kolečko = přiblížení · pravé tlačítko nebo mezerník = posun · 0 = celá mapa · M = Editor / Hra · Ctrl+Z = zpět</p>
+    </section>
+  </aside>
+
+  <dialog id="dlg-mapy" class="dialog siroky">
+    <h2>Mapy</h2>
+    <div class="tlacitka">
+      <button id="mapy-nova" class="tl plne">Nová mapa…</button>
+      <button id="mapy-soubor" class="tl">Otevřít ze souboru…</button>
+    </div>
+    <table class="tabulka">
+      <thead><tr><th>Název</th><th>Políček</th><th>Upraveno</th><th></th></tr></thead>
+      <tbody id="seznam-map"></tbody>
+    </table>
+    <p class="napoveda">Mapy se samy ukládají v tomto prohlížeči. Soubor .json je záloha a přenos na jiný počítač.</p>
+    <div class="dole"><button class="tl" data-zavrit>Zavřít</button></div>
+  </dialog>
+
+  <dialog id="dlg-nova" class="dialog">
+    <form id="form-nova">
+      <h2>Nová mapa</h2>
+      <label>Název <input name="nazev" value="Nová jeskyně" required></label>
+      <div class="dvojice">
+        <label>Šířka (políček) <input name="sirka" type="number" min="5" max="100" value="60" required></label>
+        <label>Výška (políček) <input name="vyska" type="number" min="5" max="100" value="40" required></label>
+      </div>
+      <div class="volby">
+        <label><input type="radio" name="mrizka" value="ctverec" checked> Čtverce</label>
+        <label><input type="radio" name="mrizka" value="hex"> Šestiúhelníky</label>
+      </div>
+      <p class="napoveda">1 políčko = 5 ft. Velikost jde později změnit.</p>
+      <div class="dole"><button type="button" class="tl" data-zavrit>Zrušit</button><button class="tl plne">Založit</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-velikost" class="dialog">
+    <form id="form-velikost">
+      <h2>Velikost plátna</h2>
+      <div class="dvojice">
+        <label>Šířka (políček) <input id="vel-sirka" type="number" min="5" max="100" required></label>
+        <label>Výška (políček) <input id="vel-vyska" type="number" min="5" max="100" required></label>
+      </div>
+      <p class="napoveda">Jeskyně zůstane uprostřed. Co se nevejde, se ořízne (jde vrátit přes Zpět).</p>
+      <div class="dole"><button type="button" class="tl" data-zavrit>Zrušit</button><button class="tl plne">Změnit</button></div>
+    </form>
+  </dialog>
+
+  <div id="hlaska" class="hlaska" role="status"></div>
+</div>
+
+<div id="hraci" class="hraci-obrazovka" hidden>
+  <canvas id="platno-hraci"></canvas>
+  <div id="cekam" class="cekam">
+    <p class="nadpis">Jeskyně</p>
+    <p id="cekam-text">Čekám na DM…</p>
+    <p class="tip">F11 nebo dvojklik = celá obrazovka</p>
+  </div>
+</div>
+
+<script>
+/*SKRIPT*/
+</script>
+</body>
+</html>

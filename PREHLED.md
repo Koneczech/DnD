@@ -23,6 +23,7 @@ Jedno okno, ze kterého DM u stolu řídí všechno, co hráči vidí a slyší:
 | Po sezení | Přepisový nástroj po schválení scénáře připraví podklad, Claude napíše návrh, v Hubu **Kánon → Návrh po sezení** ho po operacích schválíš, rozhodneš rozpory (Platí stůl, Platí karta, Jinak, Odložit) a **Zapsat schválené** ho zapíše a uloží na GitHub | Kánon |
 | Něco nejde | **Systém → Záznam událostí → Stáhnout** a pošli Claudovi | Systém |
 | Projektor | Edge s adresou Stropu na displeji projektoru, F11; K kalibrace, Z zkouška | Nastavení → Výstupy pro OBS, `reference/strop.md` |
+| Mapa jeskyně | Dvojklik na `Apps\Jeskyne\jeskyne.html` → Editor (kreslení), Hra (mlha), **Hráčská obrazovka** na TV a F11 | `reference/jeskyne.md` |
 | Mimo domov | Codespace na GitHubu → panel se štítkem **Zkouška**, nic se neukládá | `reference/zkouska-v-cloudu.md` |
 | Mimo domov | Kánon v prohlížeči, i z práce; pohled DM po zadání hesla, úpravy karet přímo na stránce (token GitHubu) | [koneczech.github.io/DnD](https://koneczech.github.io/DnD/) |
 
@@ -97,6 +98,9 @@ Jedno okno, ze kterého DM u stolu řídí všechno, co hráči vidí a slyší:
 | | Vyřazování (rozhodnutí 77): neplatný text se přesune do oddílu **Neplatné** na konci karty s datem, sezením, číslem R a důvodem, na jeho místo může přijít nový text se značkou *(R…)*; celá karta dostane `platnost: vyrazeno` a zmizí z pohledu družiny, mapy a hledání (filtr **Vyřazené** ji v pohledu DM vrátí); oddíl Neplatné družina nikdy nevidí; `smazat` jen pro chybu zápisu, Hub se ptá dvakrát | ◐ |
 | | Rozpory: karta rozporu s tlačítky Platí stůl, Platí karta, Jinak (vlastní znění) a Odložit, výchozí řešení podle druhu je jen předvolba; navazující operace Hub pustí jen u Platí stůl a Jinak; rozhodnutí dostane číslo R (od R17) a záznam v `kampan/rozpory.yaml`; přeřeknutí a paměť hráčů s Platí karta jen řádek do zápisu sezení; odložené rozpory hlásí Kontrola dat | ◐ |
 | | Brána a pojistky: zapsat jde jen schéma 2 se `stav: finalni` (předběžný návrh jde procházet a rozhodovat); rozhodnutí k operaci, která se v novém návrhu změnila, neplatí; zápis, který by přidal chybu Kvality kánonu, se zastaví celý (rozhodnutí 79); revize kánonu mimo sezení `revize-RRRR-MM-DD.yaml` | ◐ |
+| **Jeskyně** (samostatná aplikace, `Apps/Jeskyne/jeskyne.html`) | Kreslení jeskyně štětcem a gumou, vzhled podle watabou, voda, pavučiny (i skryté), mřížka čtverce/hex s viditelností zvlášť pro DM a hráče, mapy v prohlížeči i v souboru, export PNG | ◐ |
+| | Hráčská obrazovka ve druhém okně, mlha: štětec a odkrytí z bodu s dosahem světla (za roh nevidí), výřez u hráčů | ◐ |
+| | Odkrývání po místnostech kliknutím, zapojení do Hubu (výstup pro OBS) | ✗ |
 | **Verze 2** | Příprava Lazy DM, generátor obchodů, dílna portrétů, export do IIO | ✗ |
 
 ## Co je rozdělané (v tomto pořadí)
@@ -143,6 +147,7 @@ Vlastní combat tracker, sledování zdrojů postav (BV, kouzla, Zuřivost), mix
 | Návrh po sezení | `hub/sdilene/navrh-sezeni.js` (operace a text karet), `hub/sdilene/rozpory.js` (rozpory a registr R), `hub/sdilene/oddil-dm.js` (oddíly DM a Neplatné), `hub/server/navrh-sezeni.js`, `hub/panel/navrh-sezeni.html` a `.js`; návrhy lokálně v `hub/.stav/navrhy/` |
 | Registr rozhodnutí o rozporech (R17 a dál) | `kampan/rozpory.yaml` |
 | Kánon: audit, mapa a návod na převod | `reference/kanon-audit.md`, `reference/kanon-mapa.yaml`, `reference/kanon-prevod.md` |
+| Jeskyně (kreslení jeskyní, mlha války) | zdroj `hub/jeskyne/`, sestavená aplikace `Apps/Jeskyne/jeskyne.html` (`npm run jeskyne`), návod `reference/jeskyne.md` |
 | Kód Hubu a testy | `hub/` |
 | Zvuky (mimo repo) | `Dokumenty\DnD\audio` |
 | Záznam událostí (mimo repo) | `hub\.stav\zaznam\` |

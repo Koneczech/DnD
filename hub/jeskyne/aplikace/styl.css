@@ -1,0 +1,115 @@
+/* Jeskyně — barvy a rozměry podle panelu DM Hubu (hub/panel/styly.css). */
+:root {
+  --povrch-0: #161b26;
+  --povrch-1: #1f2634;
+  --povrch-2: #283146;
+  --linka: #34405a;
+  --text: #ece4d3;
+  --text-tlumeny: #9aa3b5;
+  --akcent: #c6a15b;
+  --akcent-tlumeny: #8a7244;
+  --ok: #7dbe93;
+  --chyba: #d46a5e;
+  --zaobleni: 8px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--povrch-0); color: var(--text);
+  font: 14px/1.4 "Segoe UI", system-ui, -apple-system, sans-serif; }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+
+/* ---------- Admin: rozložení ---------- */
+.admin { display: grid; height: 100vh; grid-template: "lista lista lista" auto "nastroje plocha panel" 1fr / 92px 1fr 272px; }
+.lista { grid-area: lista; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--povrch-1); border-bottom: 1px solid var(--linka); }
+.mezera { flex: 1; }
+.tlumene { color: var(--text-tlumeny); font-size: 13px; }
+
+.tl { background: var(--povrch-2); border: 1px solid var(--linka); border-radius: var(--zaobleni); padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+.tl:hover:not(:disabled) { border-color: var(--akcent-tlumeny); }
+.tl:disabled { opacity: 0.4; cursor: default; }
+.tl.plne { background: var(--akcent); border-color: var(--akcent); color: #1a1408; font-weight: 600; }
+.tl.ikonove { width: 34px; padding: 6px 0; font-size: 16px; }
+.tl.nebezpecne, button.nebezpecne { color: var(--chyba); }
+.odkaz { background: none; border: 0; padding: 0; cursor: pointer; color: var(--text-tlumeny); }
+.odkaz:hover { color: var(--text); }
+
+.nazev { background: transparent; border: 1px solid transparent; border-radius: var(--zaobleni); padding: 5px 8px; font-size: 17px; min-width: 220px; }
+.nazev:hover, .nazev:focus { border-color: var(--linka); background: var(--povrch-0); outline: none; }
+
+.prepinac { display: inline-flex; background: var(--povrch-0); border: 1px solid var(--linka); border-radius: 999px; padding: 3px; margin-left: 8px; }
+.prepinac button { border: 0; background: none; padding: 5px 16px; border-radius: 999px; cursor: pointer; color: var(--text-tlumeny); }
+.prepinac button.aktivni { background: var(--akcent); color: #1a1408; font-weight: 600; }
+
+.hraci .tecka { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #5a6070; margin-right: 8px; vertical-align: 1px; }
+.hraci.pripojeno .tecka { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+
+/* Nástroje vlevo */
+.nastroje { grid-area: nastroje; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px; background: var(--povrch-1); border-right: 1px solid var(--linka); }
+.nastroj { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 4px 7px; border: 1px solid transparent; border-radius: var(--zaobleni); background: none; cursor: pointer; color: var(--text-tlumeny); font-size: 12px; }
+.nastroj .ikona { font-size: 22px; line-height: 1; color: var(--text); }
+.nastroj kbd { position: absolute; top: 3px; right: 5px; font: 10px/1 Consolas, monospace; color: var(--text-tlumeny); opacity: 0.7; }
+.nastroj:hover { background: var(--povrch-2); }
+.nastroj.aktivni { background: var(--povrch-2); border-color: var(--akcent); color: var(--text); }
+.nastroj.aktivni .ikona { color: var(--akcent); }
+.admin[data-rezim="hra"] .nastroje { box-shadow: inset 3px 0 0 var(--ok); }
+
+/* Plátno */
+.plocha { grid-area: plocha; position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#platno { flex: 1; width: 100%; min-height: 0; display: block; cursor: none; touch-action: none; }
+#platno[data-nastroj="posun"], #platno.muzu-posouvat { cursor: grab; }
+#platno.posouvam { cursor: grabbing; }
+.stavovy { display: flex; gap: 16px; align-items: center; padding: 5px 12px; background: var(--povrch-1); border-top: 1px solid var(--linka); color: var(--text-tlumeny); font-size: 12.5px; }
+.stavovy b { color: var(--text); font-weight: 500; }
+
+/* Panel vpravo */
+.panel { grid-area: panel; overflow-y: auto; padding: 6px 14px 14px; background: var(--povrch-1); border-left: 1px solid var(--linka); }
+.panel section { padding: 12px 0; border-bottom: 1px solid var(--linka); }
+.panel section:last-child { border-bottom: 0; }
+.admin[data-rezim="editor"] .panel section[data-rezim="hra"],
+.admin[data-rezim="hra"] .panel section[data-rezim="editor"] { display: none; }
+.panel h2 { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--akcent); }
+.panel p { margin: 4px 0 8px; }
+.radek { display: flex; justify-content: space-between; margin: 8px 0 2px; }
+.radek output { color: var(--text-tlumeny); }
+input[type="range"] { width: 100%; accent-color: var(--akcent); }
+select { width: 100%; background: var(--povrch-0); border: 1px solid var(--linka); border-radius: var(--zaobleni); padding: 6px 8px; margin-top: 4px; }
+.volby { display: flex; gap: 14px; flex-wrap: wrap; margin: 2px 0 6px; }
+.volby.svisle { flex-direction: column; gap: 6px; }
+.volby label, .zaskrt { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+.zaskrt { margin-top: 10px; }
+input[type="radio"], input[type="checkbox"] { accent-color: var(--akcent); margin: 0; }
+.tlacitka { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+#poslat-vyrez { margin-top: 10px; width: 100%; }
+.napoveda { font-size: 12.5px; color: var(--text-tlumeny); }
+
+/* Dialogy */
+.dialog { background: var(--povrch-1); color: var(--text); border: 1px solid var(--linka); border-radius: 12px; padding: 20px 22px; width: min(440px, 92vw); }
+.dialog.siroky { width: min(720px, 94vw); }
+.dialog::backdrop { background: rgba(5, 7, 12, 0.6); }
+.dialog h2 { margin: 0 0 14px; font-weight: 500; font-size: 20px; }
+.dialog form > label, .dvojice label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; color: var(--text-tlumeny); font-size: 13px; }
+.dialog input:not([type="radio"]):not([type="checkbox"]) { background: var(--povrch-0); border: 1px solid var(--linka); border-radius: var(--zaobleni); padding: 7px 9px; color: var(--text); font-size: 14px; }
+.dvojice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dole { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.tabulka { width: 100%; border-collapse: collapse; margin-top: 14px; }
+.tabulka th { text-align: left; font-weight: 500; font-size: 12px; color: var(--text-tlumeny); padding: 6px 8px; border-bottom: 1px solid var(--linka); }
+.tabulka td { padding: 7px 8px; border-bottom: 1px solid var(--linka); }
+.tabulka tr.aktualni .jmeno { color: var(--akcent); }
+.tabulka .akce { text-align: right; white-space: nowrap; }
+.tabulka .akce button { background: none; border: 1px solid var(--linka); border-radius: 6px; padding: 3px 9px; margin-left: 4px; cursor: pointer; font-size: 12.5px; }
+.tabulka .akce button:hover { border-color: var(--akcent-tlumeny); }
+
+/* Hlášky */
+.hlaska { position: fixed; left: 50%; bottom: 52px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+  background: var(--povrch-2); border: 1px solid var(--linka); border-radius: 999px; padding: 8px 18px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); }
+.hlaska.viditelna { opacity: 1; transform: translate(-50%, 0); }
+.hlaska.chyba { border-color: var(--chyba); color: #f3c3bc; }
+
+/* ---------- Hráčská obrazovka ---------- */
+.hraci-obrazovka { position: fixed; inset: 0; background: #07080c; }
+#platno-hraci { width: 100%; height: 100%; display: block; }
+.cekam { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--text-tlumeny); padding: 40px; }
+.cekam .nadpis { font-size: 42px; color: var(--text); margin: 0 0 10px; letter-spacing: 0.04em; }
+.cekam .tip { margin-top: 26px; font-size: 13px; opacity: 0.7; }
+body.bez-kurzoru, body.bez-kurzoru * { cursor: none !important; }

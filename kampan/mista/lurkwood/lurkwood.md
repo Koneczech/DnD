@@ -9,7 +9,7 @@ popis_obrazu: ""
 ilustrace:
   - soubor: okraj-lesa.png
     ucel: scena
-    skryta: false
+    skryta: true
     puvod: src/places/Lurkwood/lesok.png
     varianta: den
   - soubor: hloubka-lesa.png
@@ -18,7 +18,7 @@ ilustrace:
     puvod: src/places/Lurkwood/lesok2.png
   - soubor: tabor-zoldaku.png
     ucel: scena
-    skryta: false
+    skryta: true
     puvod: src/places/Lurkwood/les-tabor.png
     varianta: noc
   - soubor: tabor-vuz.png
